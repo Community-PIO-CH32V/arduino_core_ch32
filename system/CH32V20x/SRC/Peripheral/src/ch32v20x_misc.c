@@ -118,9 +118,8 @@ void NVIC_Init(NVIC_InitTypeDef *NVIC_InitStruct)
         #define CH32V20x_D6     // CH32V203F6-CH32V203F8-CH32V203G6-CH32V203G8-CH32V203K6-CH32V203K8-CH32V203C6-CH32V203C8
         //#define CH32V20x_D8   // CH32V203RBT6
         //#define CH32V20x_D8W  // CH32V208
-   Currently it seems the only properly supported branch is CH32V20x_D6 and since the build.txt doesn't selects _D8, 
-   it's (incorrectly) also used for CH32V203RBT6.
-   TODO: defines CH32V20x_D8 and CH32V20x_D8W are currently not set by the board selection!
+   ch32v20x.h now also picks the class macro from build.chip, so C code gets
+   CH32V20x_D8 for CH32V203xB (CH32V203RBT6) and CH32V20x_D8W for CH32V208 as well.
 */
 
 #if defined(CH32V20x_D6) || defined(CH32V20x_D8) ||defined(CH32V20x_D8W)
