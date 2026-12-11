@@ -133,13 +133,58 @@ static uint32_t bleReadFlash(uint32_t addr, uint32_t num, uint32_t *pBuf) {
   return 0;
 }
 
-static uint32_t bleWriteFlash(uint32_t addr, uint32_t num, uint32_t *pBuf) {
-  (void)num;  // the stack writes one 256 byte block at a time
-  FLASH_Unlock_Fast();
-  FLASH_ErasePage_Fast(addr);
-  FLASH_ProgramPage_Fast(addr, pBuf);
-  FLASH_Lock_Fast();
-  delayMicroseconds(1);
+// Writes one 256 byte page of bonding data (the stack writes a block at a time),
+// like WCH's FLASH_*_Fast() functions. While the flash is unlocked for fast
+// programming, instructions can't be fetched from the flash beyond the zero-wait
+// part (an illegal instruction exception): so this runs from .highcode, which the
+// linker script puts first, calls nothing and keeps interrupts off.
+#define BLE_FLASH_KEY1 0x45670123
+#define BLE_FLASH_KEY2 0xCDEF89AB
+#define BLE_FLASH_CR_STRT 0x00000040
+#define BLE_FLASH_CR_LOCK 0x00000080
+#define BLE_FLASH_CR_PAGE_PG 0x00010000
+#define BLE_FLASH_CR_PAGE_ER 0x00020000
+#define BLE_FLASH_CR_PG_STRT 0x00200000
+#define BLE_FLASH_SR_BSY 0x00000001
+#define BLE_FLASH_SR_WR_BSY 0x00000002
+
+__attribute__((section(".highcode"), noinline)) static uint32_t bleWriteFlash(uint32_t addr, uint32_t num,
+                                                                             uint32_t *pBuf) {
+  (void)num;
+  // interrupts off with QingKe's gintenr (0x800): the sketch runs in user mode,
+  // where mstatus isn't accessible
+  uint32_t gintenr;
+  __asm__ volatile("csrrc %0, 0x800, %1" : "=r"(gintenr) : "r"(0x88));
+  addr &= 0xFFFFFF00;
+
+  FLASH->KEYR = BLE_FLASH_KEY1;
+  FLASH->KEYR = BLE_FLASH_KEY2;
+  FLASH->MODEKEYR = BLE_FLASH_KEY1;
+  FLASH->MODEKEYR = BLE_FLASH_KEY2;
+
+  FLASH->CTLR |= BLE_FLASH_CR_PAGE_ER;
+  FLASH->ADDR = addr;
+  FLASH->CTLR |= BLE_FLASH_CR_STRT;
+  while (FLASH->STATR & BLE_FLASH_SR_BSY) {
+  }
+  FLASH->CTLR &= ~BLE_FLASH_CR_PAGE_ER;
+
+  FLASH->CTLR |= BLE_FLASH_CR_PAGE_PG;
+  while (FLASH->STATR & (BLE_FLASH_SR_BSY | BLE_FLASH_SR_WR_BSY)) {
+  }
+  volatile uint32_t *dst = (volatile uint32_t *)addr;
+  for (int i = 0; i < 64; i++) {
+    dst[i] = pBuf[i];
+    while (FLASH->STATR & BLE_FLASH_SR_WR_BSY) {
+    }
+  }
+  FLASH->CTLR |= BLE_FLASH_CR_PG_STRT;
+  while (FLASH->STATR & BLE_FLASH_SR_BSY) {
+  }
+  FLASH->CTLR &= ~BLE_FLASH_CR_PAGE_PG;
+
+  FLASH->CTLR |= BLE_FLASH_CR_LOCK;
+  __asm__ volatile("csrs 0x800, %0" : : "r"(gintenr & 0x88));
   return 0;
 }
 
@@ -449,9 +494,68 @@ static gapRolesCBs_t bleRoleCallbacks = {
   bleParamUpdate,
 };
 
+/* pairing and bonding (both roles share WCH's bond manager) */
+
+extern "C" bStatus_t GAP_TerminateAuth(uint16_t connectionHandle, uint8_t reason);
+
+static uint8_t blePairable = YES;
+static void (*bleDisplayCode)(uint32_t) = NULL;
+static bool (*bleBinaryConfirm)() = NULL;
+
+void bleStackApplyBondParameters(void) {
+  uint8_t mode = blePairable == NO ? GAPBOND_PAIRING_MODE_NO_PAIRING : GAPBOND_PAIRING_MODE_WAIT_FOR_REQ;
+  // with a display: passkey pairing, where this side shows the code
+  uint8_t ioCap = bleDisplayCode ? GAPBOND_IO_CAP_DISPLAY_ONLY : GAPBOND_IO_CAP_NO_INPUT_NO_OUTPUT;
+  uint8_t mitm = bleDisplayCode ? TRUE : FALSE;
+  uint8_t bonding = TRUE;
+  GAPBondMgr_SetParameter(GAPBOND_PERI_PAIRING_MODE, sizeof(mode), &mode);
+  GAPBondMgr_SetParameter(GAPBOND_PERI_MITM_PROTECTION, sizeof(mitm), &mitm);
+  GAPBondMgr_SetParameter(GAPBOND_PERI_IO_CAPABILITIES, sizeof(ioCap), &ioCap);
+  GAPBondMgr_SetParameter(GAPBOND_PERI_BONDING_ENABLED, sizeof(bonding), &bonding);
+  GAPBondMgr_SetParameter(GAPBOND_CENT_PAIRING_MODE, sizeof(mode), &mode);
+  GAPBondMgr_SetParameter(GAPBOND_CENT_MITM_PROTECTION, sizeof(mitm), &mitm);
+  GAPBondMgr_SetParameter(GAPBOND_CENT_IO_CAPABILITIES, sizeof(ioCap), &ioCap);
+  GAPBondMgr_SetParameter(GAPBOND_CENT_BONDING_ENABLED, sizeof(bonding), &bonding);
+  // LE Secure Connections needs P-256 and AES-CMAC from the application
+  // (GAPBondMgr_EccInit()): legacy pairing only
+  uint8_t sc = FALSE;
+  GAPBondMgr_SetParameter(GAPBOND_PERI_SC_PROTECTION, sizeof(sc), &sc);
+  GAPBondMgr_SetParameter(GAPBOND_CENT_SC_PROTECTION, sizeof(sc), &sc);
+}
+
+bool bleStackPairable(void) {
+  return blePairable != NO;
+}
+
+static void blePasscode(uint8_t *deviceAddr, uint16_t connHandle, uint8_t uiInputs, uint8_t uiOutputs) {
+  (void)deviceAddr;
+  if (uiOutputs && bleDisplayCode) {
+    uint32_t passkey = tmos_rand() % 1000000;
+    bleDisplayCode(passkey);
+    GAPBondMgr_PasscodeRsp(connHandle, SUCCESS, passkey);
+  } else if (!uiInputs && !uiOutputs) {
+    // Just Works: the stack still asks, for a code of 0
+    GAPBondMgr_PasscodeRsp(connHandle, SUCCESS, 0);
+  } else {
+    // a code to enter: there's no API for that
+    GAPBondMgr_PasscodeRsp(connHandle, SMP_PAIRING_FAILED_PASSKEY_ENTRY_FAILED, 0);
+  }
+}
+
+static void blePairState(uint16_t connHandle, uint8_t state, uint8_t status) {
+  if (state == GAPBOND_PAIRING_STATE_STARTED && bleBinaryConfirm && !bleBinaryConfirm()) {
+    GAP_TerminateAuth(connHandle, SMP_PAIRING_FAILED_UNSPECIFIED);
+  }
+  if (state == GAPBOND_PAIRING_STATE_COMPLETE && status == SUCCESS && blePairable == ONCE) {
+    blePairable = NO;
+    bleStackApplyBondParameters();
+  }
+  bleCentralPairState(connHandle, state, status);
+}
+
 static gapBondCBs_t bleBondCallbacks = {
-  NULL,  // passcode
-  NULL,  // pairing state
+  blePasscode,
+  blePairState,
   NULL,  // OOB
 };
 
@@ -678,8 +782,16 @@ static bool bleRegisterService(BLELocalService *service) {
 
     table[n].type.len = c->uuidData().length();
     table[n].type.uuid = c->uuidData().data();
-    table[n].permissions = ((c->properties() & BLERead) ? GATT_PERMIT_READ : 0) |
-                           ((c->properties() & (BLEWrite | BLEWriteWithoutResponse)) ? GATT_PERMIT_WRITE : 0);
+    uint8_t security = 0;  // what reading and writing need
+    if (c->permissions() & BLEAuthentication) {
+      security = GATT_PERMIT_AUTHEN_READ | GATT_PERMIT_AUTHEN_WRITE;
+    } else if (c->permissions() & BLEEncryption) {
+      security = GATT_PERMIT_ENCRYPT_READ | GATT_PERMIT_ENCRYPT_WRITE;
+    }
+    uint8_t readSecurity = security & (GATT_PERMIT_AUTHEN_READ | GATT_PERMIT_ENCRYPT_READ);
+    uint8_t writeSecurity = security & (GATT_PERMIT_AUTHEN_WRITE | GATT_PERMIT_ENCRYPT_WRITE);
+    table[n].permissions = ((c->properties() & BLERead) ? GATT_PERMIT_READ | readSecurity : 0) |
+                           ((c->properties() & (BLEWrite | BLEWriteWithoutResponse)) ? GATT_PERMIT_WRITE | writeSecurity : 0);
     table[n].pValue = (uint8_t *)c->value();
     owners[n] = c;
     c->gattValueAttr = &table[n];
@@ -693,7 +805,8 @@ static bool bleRegisterService(BLELocalService *service) {
       GATTServApp_InitCharCfg(INVALID_CONNHANDLE, ccc);
       table[n].type.len = ATT_BT_UUID_SIZE;
       table[n].type.uuid = clientCharCfgUUID;
-      table[n].permissions = GATT_PERMIT_READ | GATT_PERMIT_WRITE;
+      // subscribing needs the same security as writing
+      table[n].permissions = GATT_PERMIT_READ | GATT_PERMIT_WRITE | writeSecurity;
       table[n].pValue = (uint8_t *)ccc;
       owners[n] = c;
       c->gattCccTable = ccc;
@@ -830,15 +943,8 @@ bool bleStackBegin(void) {
   GAP_SetParamValue(TGAP_DISC_ADV_INT_MIN, bleAdvInterval);
   GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, bleAdvInterval);
 
-  // Just Works pairing on request of the central, with bonding
-  uint8_t pairMode = GAPBOND_PAIRING_MODE_WAIT_FOR_REQ;
-  uint8_t mitm = FALSE;
-  uint8_t bonding = TRUE;
-  uint8_t ioCap = GAPBOND_IO_CAP_NO_INPUT_NO_OUTPUT;
-  GAPBondMgr_SetParameter(GAPBOND_PERI_PAIRING_MODE, sizeof(pairMode), &pairMode);
-  GAPBondMgr_SetParameter(GAPBOND_PERI_MITM_PROTECTION, sizeof(mitm), &mitm);
-  GAPBondMgr_SetParameter(GAPBOND_PERI_IO_CAPABILITIES, sizeof(ioCap), &ioCap);
-  GAPBondMgr_SetParameter(GAPBOND_PERI_BONDING_ENABLED, sizeof(bonding), &bonding);
+  // pairing when asked, with bonding
+  bleStackApplyBondParameters();
 
   GGS_AddService(GATT_ALL_SERVICES);
   GATTServApp_AddService(GATT_ALL_SERVICES);
@@ -1125,6 +1231,58 @@ void BLELocalDevice::setSupervisionTimeout(uint16_t supervisionTimeout) {
 
 void BLELocalDevice::setConnectable(bool connectable) {
   bleConnectable = connectable;
+}
+
+void BLELocalDevice::setPairable(uint8_t pairable) {
+  blePairable = pairable > ONCE ? (uint8_t)YES : pairable;
+  if (bleStarted) {
+    bleStackApplyBondParameters();
+  }
+}
+
+bool BLELocalDevice::pairable() {
+  return blePairable != NO;
+}
+
+bool BLELocalDevice::paired() {
+  poll();
+  uint16_t central = bleCentralConnection();
+  return (bleConnHandle != GAP_CONNHANDLE_INIT && linkDB_State(bleConnHandle, LINK_ENCRYPTED)) ||
+         (central != BLE_NO_CONNECTION && linkDB_State(central, LINK_ENCRYPTED));
+}
+
+void BLELocalDevice::setDisplayCode(void (*displayCode)(uint32_t confirmationCode)) {
+  bleDisplayCode = displayCode;
+  if (bleStarted) {
+    bleStackApplyBondParameters();
+  }
+}
+
+void BLELocalDevice::setBinaryConfirmPairing(bool (*binaryConfirmPairing)()) {
+  bleBinaryConfirm = binaryConfirmPairing;
+}
+
+void BLELocalDevice::setStoreIRK(int (*storeIRK)(uint8_t *address, uint8_t *IRK)) {
+  (void)storeIRK;
+}
+
+void BLELocalDevice::setGetIRKs(int (*getIRKs)(uint8_t *nIRKs, uint8_t **BADDR_type, uint8_t ***BADDRs,
+                                               uint8_t ***IRKs)) {
+  (void)getIRKs;
+}
+
+void BLELocalDevice::setStoreLTK(int (*storeLTK)(uint8_t *, uint8_t *)) {
+  (void)storeLTK;
+}
+
+void BLELocalDevice::setGetLTK(int (*getLTK)(uint8_t *, uint8_t *)) {
+  (void)getLTK;
+}
+
+void BLELocalDevice::clearBonds() {
+  if (bleStackBegin()) {
+    GAPBondMgr_SetParameter(GAPBOND_ERASE_ALLBONDS, 0, NULL);
+  }
 }
 
 void BLELocalDevice::setTxPower(int dBm) {

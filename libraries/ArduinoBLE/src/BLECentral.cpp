@@ -647,12 +647,38 @@ static bool bleDiscoverDescriptors(BLERemoteCharacteristic *c) {
   return bleProcWait();
 }
 
+// "180f" <-> "0000180f-0000-1000-8000-00805f9b34fb"; false for other UUIDs
+static bool bleOtherUuidForm(const char *uuid, char other[37]) {
+  static const uint8_t base[16] = {0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80,
+                                   0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+  BLEUuid u(uuid);
+  if (u.length() == 2) {
+    uint8_t full[16];
+    memcpy(full, base, sizeof(full));
+    full[12] = u.data()[0];
+    full[13] = u.data()[1];
+    BLEUuid::toString(full, sizeof(full), other);
+    return true;
+  }
+  if (u.length() == 16 && memcmp(u.data(), base, 12) == 0 && u.data()[14] == 0 && u.data()[15] == 0) {
+    BLEUuid::toString(u.data() + 12, 2, other);
+    return true;
+  }
+  return false;
+}
+
 bool bleCentralDiscover(uint16_t connHandle, const char *serviceUuid) {
   if (!bleUsable(connHandle)) {
     return false;
   }
   BLEPtrList<BLERemoteService *> *found = new BLEPtrList<BLERemoteService *>();
   bool ok = bleDiscoverServices(found, serviceUuid);
+  // the server compares the UUID's bytes: a 16-bit UUID may be stored in its
+  // 128-bit form (or the other way round)
+  char other[37];
+  if (ok && found->size() == 0 && serviceUuid != NULL && bleOtherUuidForm(serviceUuid, other)) {
+    ok = bleDiscoverServices(found, other);
+  }
   for (unsigned int i = 0; ok && i < found->size(); i++) {
     BLERemoteService *s = found->get(i);
     ok = bleDiscoverCharacteristics(s);
@@ -712,7 +738,48 @@ int bleClientMaxValueLength(uint16_t connHandle) {
   return bleMtu - 3;
 }
 
-bool bleClientRead(uint16_t connHandle, uint16_t handle, BLERemoteValue &value) {
+/* security: pairing when the peripheral asks for it with an ATT error */
+
+extern "C" uint8_t GAPBondMgr_LinkEst(uint8_t addrType, uint8_t *pDevAddr, uint16_t connHandle, uint8_t role);
+
+#define PAIRING_TIMEOUT 30000  // SMP's own timeout; passkey entry takes time
+
+static bool blePairingDone = true;
+
+void bleCentralPairState(uint16_t connHandle, uint8_t state, uint8_t status) {
+  (void)status;
+  if (connHandle == bleConnHandle &&
+      (state == GAPBOND_PAIRING_STATE_COMPLETE || state == GAPBOND_PAIRING_STATE_BONDED)) {
+    blePairingDone = true;
+  }
+}
+
+static bool bleSecurityError(uint8_t attError) {
+  return attError == ATT_ERR_INSUFFICIENT_AUTHEN || attError == ATT_ERR_INSUFFICIENT_ENCRYPT ||
+         attError == ATT_ERR_INSUFFICIENT_KEY_SIZE;
+}
+
+// encrypts the connection: with the keys of a bond, else by pairing. True if it
+// became encrypted. An encrypted connection that still isn't enough (no MITM)
+// isn't paired again.
+static bool bleSecure(void) {
+  uint16_t connHandle = bleConnHandle;
+  if (!bleStackPairable() || linkDB_State(connHandle, LINK_ENCRYPTED)) {
+    return false;
+  }
+  blePairingDone = false;
+  uint8_t mode = GAPBOND_PAIRING_MODE_INITIATE;
+  GAPBondMgr_SetParameter(GAPBOND_CENT_PAIRING_MODE, sizeof(mode), &mode);
+  GAPBondMgr_LinkEst(blePeer.addressType(), (uint8_t *)blePeer.addressData(), connHandle, GAP_PROFILE_CENTRAL);
+  bleStackApplyBondParameters();
+  uint32_t start = millis();
+  while (!blePairingDone && bleConnHandle == connHandle && millis() - start < PAIRING_TIMEOUT) {
+    bleStackPollOnce();
+  }
+  return bleConnHandle == connHandle && linkDB_State(connHandle, LINK_ENCRYPTED);
+}
+
+static bool bleReadOnce(uint16_t connHandle, uint16_t handle, BLERemoteValue &value) {
   if (!bleUsable(connHandle)) {
     return false;
   }
@@ -751,7 +818,14 @@ bool bleClientRead(uint16_t connHandle, uint16_t handle, BLERemoteValue &value) 
   return ok;
 }
 
-bool bleClientWrite(uint16_t connHandle, uint16_t handle, const uint8_t *value, int length, bool withResponse) {
+bool bleClientRead(uint16_t connHandle, uint16_t handle, BLERemoteValue &value) {
+  if (bleReadOnce(connHandle, handle, value)) {
+    return true;
+  }
+  return bleSecurityError(bleProc.attError) && bleSecure() && bleReadOnce(connHandle, handle, value);
+}
+
+static bool bleWriteOnce(uint16_t connHandle, uint16_t handle, const uint8_t *value, int length, bool withResponse) {
   if (!bleUsable(connHandle) || length < 0 || length > 512) {
     return false;
   }
@@ -804,6 +878,14 @@ bool bleClientWrite(uint16_t connHandle, uint16_t handle, const uint8_t *value, 
     return false;
   }
   return bleProcWait();
+}
+
+bool bleClientWrite(uint16_t connHandle, uint16_t handle, const uint8_t *value, int length, bool withResponse) {
+  if (bleWriteOnce(connHandle, handle, value, length, withResponse)) {
+    return true;
+  }
+  return withResponse && bleSecurityError(bleProc.attError) && bleSecure() &&
+         bleWriteOnce(connHandle, handle, value, length, withResponse);
 }
 
 /* the stack (BLEStackWch.h) */

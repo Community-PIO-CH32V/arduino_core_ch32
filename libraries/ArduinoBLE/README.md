@@ -35,8 +35,6 @@ The peripheral role:
   `BLESubscribed`, `BLEUnsubscribed`)
 - `BLEDevice` for the connected central: `address()`, `connected()`,
   `disconnect()`, `rssi()`
-- Just Works pairing and bonding when the central asks for it (configured like
-  WCH's examples, not tested yet)
 - CH32V208 specific: `BLE.setTxPower(dBm)` (-18 to +7 dBm)
 
 The central role:
@@ -59,8 +57,31 @@ Both roles work at the same time: one connection as a peripheral and one as a
 central. Advertising stops while a central is connected and starts again
 after it disconnects, as before.
 
-Not supported (yet): more than one connection per role, passkey pairing,
-`broadcast()`.
+Pairing and bonding, in both roles:
+
+- `BLE.setPairable(YES/NO/ONCE)`, `pairable()`, `paired()`
+- characteristics that need an encrypted connection: `BLEEncryption`, or
+  `BLEAuthentication` for a passkey-paired one, added to the properties
+  (also for subscribing)
+- Just Works, or passkey entry with `BLE.setDisplayCode()`: this side shows the
+  code, the other side enters it
+- `BLE.setBinaryConfirmPairing()`: called to accept each pairing (there's no
+  code to compare, see below)
+- bonds are kept in flash: bonded devices encrypt again without pairing, also
+  after a reset. `BLE.clearBonds()` (CH32V208 specific) forgets them.
+- as a central, a read, write or subscribe that the peripheral refuses with
+  "insufficient authentication/encryption" pairs (or encrypts with the bond)
+  and is sent again
+- `setStoreIRK()`, `setGetIRKs()`, `setStoreLTK()`, `setGetLTK()` are accepted
+  but not called: WCH's stack stores the keys itself
+
+Pairing is LE legacy pairing. LE Secure Connections (and with it numeric
+comparison) needs P-256 and AES-CMAC from the application, which this library
+doesn't have yet. Peers that only accept Secure Connections can't pair (BTstack
+with `ENABLE_LE_SECURE_CONNECTIONS` defaults to that).
+
+Not supported (yet): more than one connection per role, LE Secure Connections,
+entering a passkey, `BLEAuthorization`, `broadcast()`.
 
 ## How it runs
 
@@ -77,7 +98,10 @@ poll.
   slower part of the flash. Time-critical code of the stack (`.highcode`) is
   placed first.
 - **RAM:** about 13 KB, 8 KB of which is the stack's heap.
-- **Bonding data:** 768 bytes of flash at `0x08077C00` (behind the 448 KB).
+- **Bonding data:** 768 bytes of flash at `0x08077C00` (behind the 448 KB). The
+  stack writes it with interrupts off for a few milliseconds per 256 byte page,
+  from the zero-wait flash: while the flash is unlocked for writing, code in
+  the rest of the flash can't run.
 - **Clocks:** the radio needs the 32 MHz crystal (HSE). When the PLL runs from
   the HSI, `BLE.begin()` moves it to the HSE at the same frequency: with the PLL
   on the HSI, connections come up but no data gets through.

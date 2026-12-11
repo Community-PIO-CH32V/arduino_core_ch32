@@ -77,6 +77,7 @@ public:
   virtual ~BLELocalCharacteristic();
 
   uint8_t properties() const { return _properties; }
+  uint16_t permissions() const { return _permissions; }  // BLEPermission bits
   int valueSize() const { return _valueSize; }
   bool fixedLength() const { return _fixedLength; }
   const uint8_t *value() const { return _value; }
@@ -108,6 +109,7 @@ private:
   void callEventHandler(int event);
 
   uint8_t _properties;
+  uint16_t _permissions;
   int _valueSize;
   bool _fixedLength;
   uint8_t *_value;
