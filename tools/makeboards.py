@@ -127,7 +127,7 @@ board_list = {
         'board_name': 'CH32V20x',
         'sections': ['pnum', 'raw:CH32V20x_EVT.serial_menu', 'usb', 'upload', 'clock', 'opt', 'dbg', 'rtlib'],
         'pnums': [
-            {'id': 'CH32V203RB', 'comment': ['#CH32V203RB LQFP64 (CH32V203R-EVT-R1 CH32V203C8T6)'], 'label': 'CH32V203RB LQFP64 EVT', 'maximum_size': 131072, 'maximum_data_size': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V203'},
+            {'id': 'CH32V203RB', 'comment': ['#CH32V203RB LQFP64 (CH32V203R-EVT-R1 CH32V203C8T6)'], 'label': 'CH32V203RB LQFP64 EVT', 'maximum_size': 131072, 'maximum_data_size': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V203xB'},
             {'id': 'CH32V208WB', 'comment': ['#CH32V208WB QFN68 (CH32V208W-R0 evaluation board)'], 'label': 'CH32V208WBU6 QFN68 EVT', 'maximum_size': 131072, 'maximum_data_size': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V208'},
             {'id': 'CH32V203G8', 'comment': ['#CH32V203G8 QSOP28'], 'label': 'CH32V203G8 QSOP28', 'maximum_size': 65536, 'maximum_data_size': 20480, 'mcu': 'QingKe-V4B', 'chip': 'CH32V203'},
             {'id': 'CH32V203G6', 'comment': ['#CH32V203G6 QFN28'], 'label': 'CH32V203G6 QFN28', 'maximum_size': 32768, 'maximum_data_size': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V203'},
