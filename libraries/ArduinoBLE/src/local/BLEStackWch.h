@@ -21,6 +21,11 @@ bool bleStackConnectionInterval(uint16_t *minimum, uint16_t *maximum, uint16_t *
 void bleStackApplyBondParameters(void);
 bool bleStackPairable(void);
 
+/* BLESecureConnections.cpp */
+
+// the cryptography of LE Secure Connections (P-256, AES-CMAC) for the bond manager
+void bleSecureConnectionsInit(void);
+
 /* BLECentral.cpp */
 
 // after GAPRole_CentralInit(): GATT client, scan parameters
