@@ -1,5 +1,6 @@
 /*
-  ArduinoBLE for the CH32V208: a characteristic of a local service
+  ArduinoBLE for the CH32V208: a characteristic, of a local service or of a
+  peripheral's service (central role)
 */
 
 #ifndef _BLE_CHARACTERISTIC_H_
@@ -8,7 +9,6 @@
 #include <Arduino.h>
 
 #include "BLEDescriptor.h"
-#include "BLEDevice.h"
 #include "BLEProperty.h"
 
 enum BLECharacteristicEvent {
@@ -16,13 +16,14 @@ enum BLECharacteristicEvent {
   BLEUnsubscribed = 1,
   // BLERead = 2, from BLEProperty
   BLEWritten = 3,
-  BLEUpdated = BLEWritten,  // alias
-
+  BLEUpdated = BLEWritten,  // alias, for characteristics of a peripheral
   BLECharacteristicEventLast
 };
 
 class BLECharacteristic;
+class BLEDevice;
 class BLELocalCharacteristic;
+class BLERemoteCharacteristic;
 
 typedef void (*BLECharacteristicEventHandler)(BLEDevice device, BLECharacteristic characteristic);
 
@@ -33,12 +34,12 @@ public:
   BLECharacteristic(const char *uuid, uint16_t properties, const char *value);
   BLECharacteristic(const BLECharacteristic &other);
   BLECharacteristic(BLELocalCharacteristic *local);
+  BLECharacteristic(BLERemoteCharacteristic *remote);
   virtual ~BLECharacteristic();
 
   BLECharacteristic &operator=(const BLECharacteristic &other);
 
   const char *uuid() const;
-
   uint8_t properties() const;
 
   int valueSize() const;
@@ -71,10 +72,11 @@ public:
 
   int broadcast();
 
+  // local characteristics
   bool written();
   bool subscribed();
-  // remote characteristics only (central role)
-  bool valueUpdated() { return false; }
+  // characteristics of a peripheral: a notification or indication arrived
+  bool valueUpdated();
 
   void addDescriptor(BLEDescriptor &descriptor);
 
@@ -83,6 +85,20 @@ public:
   void setEventHandler(int event, BLECharacteristicEventHandler eventHandler);
 
   int descriptorCount() const;
+  bool hasDescriptor(const char *uuid) const;
+  bool hasDescriptor(const char *uuid, int index) const;
+  BLEDescriptor descriptor(int index) const;
+  BLEDescriptor descriptor(const char *uuid) const;
+  BLEDescriptor descriptor(const char *uuid, int index) const;
+
+  // characteristics of a peripheral
+  bool canRead();
+  bool read();
+  bool canWrite();
+  bool canSubscribe();
+  bool subscribe();
+  bool canUnsubscribe();
+  bool unsubscribe();
 
 protected:
   friend class BLEService;
@@ -90,6 +106,7 @@ protected:
 
 private:
   BLELocalCharacteristic *_local;
+  BLERemoteCharacteristic *_remote;
 };
 
 #endif

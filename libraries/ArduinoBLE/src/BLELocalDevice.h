@@ -51,6 +51,15 @@ public:
 
   virtual BLEDevice central();
 
+  // central role: scan for peripherals, then get them with available() or the
+  // BLEDiscovered event. withDuplicates: report a device at every advertisement.
+  virtual int scan(bool withDuplicates = false);
+  virtual int scanForName(String name, bool withDuplicates = false);
+  virtual int scanForUuid(String uuid, bool withDuplicates = false);
+  virtual int scanForAddress(String address, bool withDuplicates = false);
+  virtual void stopScan();
+  virtual BLEDevice available();
+
   virtual void setEventHandler(BLEDeviceEvent event, BLEDeviceEventHandler eventHandler);
 
   // interval in units of 0.625 ms (default 160 = 100 ms)
@@ -59,7 +68,8 @@ public:
   virtual void setConnectionInterval(uint16_t minimumConnectionInterval, uint16_t maximumConnectionInterval);
   virtual void setSupervisionTimeout(uint16_t supervisionTimeout);
   virtual void setConnectable(bool connectable);
-  virtual void setTimeout(unsigned long timeout) { (void)timeout; }
+  // how long connect() and the GATT procedures of the central role wait (default 5000 ms)
+  virtual void setTimeout(unsigned long timeout);
 
   // CH32V208 specific: TX power in dBm (-18 to +7, rounded down to a supported step)
   virtual void setTxPower(int dBm);
