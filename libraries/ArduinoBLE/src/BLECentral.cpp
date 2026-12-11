@@ -740,17 +740,52 @@ int bleClientMaxValueLength(uint16_t connHandle) {
 
 /* security: pairing when the peripheral asks for it with an ATT error */
 
+// exported by libwchble V1.4, but not in wchble.h
 extern "C" uint8_t GAPBondMgr_LinkEst(uint8_t addrType, uint8_t *pDevAddr, uint16_t connHandle, uint8_t role);
+extern "C" uint8_t GAPBondMgr_ResolveAddr(uint8_t addrType, uint8_t *pDevAddr, uint8_t *pResolvedAddr);
+extern "C" bStatus_t tmos_snv_write(tmosSnvId_t id, tmosSnvLen_t len, void *pBuf);
 
 #define PAIRING_TIMEOUT 30000  // SMP's own timeout; passkey entry takes time
 
 static bool blePairingDone = true;
 
+static bool bleKeySizeValid(const gapBondLTK_t &ltk) {
+  return ltk.keySize >= 7 && ltk.keySize <= 16;
+}
+
+// After LE Secure Connections pairing, WCH's bond manager (V1.4) stores the LTK
+// only as the local LTK, which the peripheral role encrypts with. The central
+// role encrypts with the device LTK, which legacy pairing gets from the
+// peripheral: without it a central never re-encrypts with the bond. The LTK of
+// LE Secure Connections is the same on both sides (EDIV and Rand 0): copy it.
+static void bleCompleteScBond(void) {
+  uint8_t index = GAPBondMgr_ResolveAddr(blePeer.addressType(), (uint8_t *)blePeer.addressData(), NULL);
+  gapBondLTK_t local, device;
+  if (tmos_snv_read(localLTKNvID(index), sizeof(local), &local) != SUCCESS || !bleKeySizeValid(local) ||
+      local.div != 0) {
+    return;
+  }
+  for (unsigned int i = 0; i < sizeof(local.rand); i++) {
+    if (local.rand[i] != 0) {
+      return;
+    }
+  }
+  if (tmos_snv_read(devLTKNvID(index), sizeof(device), &device) == SUCCESS && bleKeySizeValid(device)) {
+    return;
+  }
+  tmos_snv_write(devLTKNvID(index), sizeof(local), &local);
+  GAPBondMgr_SetParameter(GAPBOND_BOND_UPDATE, 0, NULL);  // to flash
+}
+
 void bleCentralPairState(uint16_t connHandle, uint8_t state, uint8_t status) {
-  (void)status;
-  if (connHandle == bleConnHandle &&
-      (state == GAPBOND_PAIRING_STATE_COMPLETE || state == GAPBOND_PAIRING_STATE_BONDED)) {
+  if (connHandle != bleConnHandle) {
+    return;
+  }
+  if (state == GAPBOND_PAIRING_STATE_COMPLETE || state == GAPBOND_PAIRING_STATE_BONDED) {
     blePairingDone = true;
+  }
+  if (state == GAPBOND_PAIRING_STATE_BOND_SAVED && status == SUCCESS) {
+    bleCompleteScBond();
   }
 }
 

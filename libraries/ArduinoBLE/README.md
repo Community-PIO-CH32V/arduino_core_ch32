@@ -66,7 +66,7 @@ Pairing and bonding, in both roles:
 - Just Works, or passkey entry with `BLE.setDisplayCode()`: this side shows the
   code, the other side enters it
 - `BLE.setBinaryConfirmPairing()`: called to accept each pairing (there's no
-  code to compare, see below)
+  code to compare: WCH's stack has no numeric comparison)
 - bonds are kept in flash: bonded devices encrypt again without pairing, also
   after a reset. `BLE.clearBonds()` (CH32V208 specific) forgets them.
 - as a central, a read, write or subscribe that the peripheral refuses with
@@ -75,12 +75,26 @@ Pairing and bonding, in both roles:
 - `setStoreIRK()`, `setGetIRKs()`, `setStoreLTK()`, `setGetLTK()` are accepted
   but not called: WCH's stack stores the keys itself
 
-Pairing is LE legacy pairing. LE Secure Connections (and with it numeric
-comparison) needs P-256 and AES-CMAC from the application, which this library
-doesn't have yet. Peers that only accept Secure Connections can't pair (BTstack
-with `ENABLE_LE_SECURE_CONNECTIONS` defaults to that).
+Pairing uses LE Secure Connections when the peer offers it too, else LE legacy
+pairing; peers that accept only Secure Connections pair as well. WCH's stack
+implements the protocol and leaves the cryptography to the application
+(`BLESecureConnections.cpp`):
 
-Not supported (yet): more than one connection per role, LE Secure Connections,
+- P-256 key exchange: [micro-ecc](https://github.com/kmackay/micro-ecc) v1.1
+  (`src/utility/micro-ecc`), about 150 ms per key pair and per DH key, i.e.
+  about 0.3 s more per pairing; it checks the peer's public key (invalid curve
+  attack)
+- AES-CMAC (f4, f5, f6, g2): on the radio's AES block (`LL_Encrypt()`)
+- the private key comes from the jitter of the LSI against the system clock
+  (the LSI calibration counter), condensed with AES-CMAC: the stack's own
+  random numbers (nonces, legacy keys) come from a linear congruential generator
+
+WCH's bond manager (V1.4) stores a Secure Connections key only for the
+peripheral role; the library copies it for the central role, so a central
+encrypts again with the bond. `-DARDUINOBLE_NO_SECURE_CONNECTIONS` leaves Secure
+Connections out (about 6 KB less flash).
+
+Not supported (yet): more than one connection per role, numeric comparison,
 entering a passkey, `BLEAuthorization`, `broadcast()`.
 
 ## How it runs
@@ -93,7 +107,8 @@ poll.
 
 ## Resources
 
-- **Flash:** the stack is about 145 KB, the central role adds about 38 KB. The CH32V208WB board therefore offers 448 KB
+- **Flash:** the stack is about 145 KB, the central role adds about 38 KB,
+  LE Secure Connections about 6 KB. The CH32V208WB board therefore offers 448 KB
   of flash, like WCH's BLE projects. Code beyond the first 128 KB runs from the
   slower part of the flash. Time-critical code of the stack (`.highcode`) is
   placed first.
@@ -126,6 +141,7 @@ Build flags (`-D...`) for special cases:
 | `ARDUINOBLE_SNV_NUM` | 3 | 256 byte blocks of bonding data |
 | `ARDUINOBLE_LSE` | not set | use a 32.768 kHz crystal instead of the LSI |
 | `ARDUINOBLE_SCAN_DEVICES` | 128 | devices a scan without duplicates remembers |
+| `ARDUINOBLE_NO_SECURE_CONNECTIONS` | not set | legacy pairing only |
 
 ## PlatformIO
 
@@ -141,4 +157,5 @@ board_upload.set_memory_split = no
 
 The library's own code: LGPL 2.1 or later, like ArduinoBLE. `libwchble.a` and
 `wch/wchble.h` are WCH's, from their EVT, unchanged; WCH allows their use with
-WCH microcontrollers.
+WCH microcontrollers. micro-ecc (`src/utility/micro-ecc`): BSD 2-clause, see its
+LICENSE.txt and README.md.
