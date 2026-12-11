@@ -764,7 +764,9 @@ static bool bleSecurityError(uint8_t attError) {
 // isn't paired again.
 static bool bleSecure(void) {
   uint16_t connHandle = bleConnHandle;
-  if (!bleStackPairable() || linkDB_State(connHandle, LINK_ENCRYPTED)) {
+  // also when not pairable: with a bond this encrypts the link, a new
+  // pairing is refused in the pair state callback
+  if (linkDB_State(connHandle, LINK_ENCRYPTED)) {
     return false;
   }
   blePairingDone = false;
