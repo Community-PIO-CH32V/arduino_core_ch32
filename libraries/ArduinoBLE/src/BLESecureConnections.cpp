@@ -15,7 +15,10 @@
   - random numbers for the private key: the stack's tmos_rand() is a linear
     congruential generator. They come from the jitter of the LSI against the
     system clock instead, measured by the LSI calibration counter, condensed
-    with AES-CMAC and expanded with AES in counter mode.
+    with AES-CMAC and expanded with AES in counter mode. The reference manual
+    describes an RNG for the whole CH32V20x family, but on a CH32V208W (chip
+    ID 0x2080051C) its clock enable (RCC_AHBPCENR bit 9) can't be set and its
+    registers at 0x40023C00 read 0.
 */
 
 #if defined(CH32V208)
