@@ -29,7 +29,7 @@ BLELocalDescriptor::~BLELocalDescriptor() {
 }
 
 BLELocalCharacteristic::BLELocalCharacteristic(const char *uuid, uint16_t properties, int valueSize, bool fixedLength)
-  : BLELocalAttribute(uuid), gattValueAttr(NULL), gattCccTable(NULL), _properties(properties),
+  : BLELocalAttribute(uuid), gattValueAttr(NULL), gattCccTable(NULL), _properties(properties & 0xFF), _permissions(properties & 0xFF00),
     _valueSize(valueSize), _fixedLength(fixedLength), _value(NULL), _valueLength(0),
     _written(false), _cccValue(0) {
   memset(_eventHandlers, 0, sizeof(_eventHandlers));

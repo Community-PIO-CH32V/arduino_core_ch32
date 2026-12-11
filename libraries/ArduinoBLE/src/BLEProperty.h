@@ -17,4 +17,13 @@ enum BLEProperty {
   BLEExtProp              = 1 << 7,
 };
 
+// security of a local characteristic, added to its properties: reading or
+// writing it (and subscribing to it) needs an encrypted connection, with
+// BLEAuthentication one paired with a passkey (MITM protection)
+enum BLEPermission {
+  BLEEncryption           = 1 << 9,
+  BLEAuthentication       = 1 << 10,
+  BLEAuthorization        = 1 << 11,  // not supported: ignored
+};
+
 #endif
