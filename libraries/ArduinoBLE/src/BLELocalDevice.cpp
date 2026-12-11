@@ -23,8 +23,7 @@
 #include "BLELocalDevice.h"
 #include "local/BLELocalAttribute.h"
 #include "local/BLEStack.h"
-
-#include "wch/wchble.h"
+#include "local/BLEStackWch.h"
 
 /* Configuration, can be overridden with -D build flags */
 
@@ -314,7 +313,12 @@ static bool bleLibInit(void) {
   cfg.writeFlashCB = bleWriteFlash;
   cfg.ClockFrequency = BLE_CLOCK_FREQUENCY;
   cfg.ClockAccuracy = BLE_CLOCK_ACCURACY;
-  cfg.ConnectNumber = 1;  // one peripheral connection, no central
+  // peripheral connections (bits 0-1) and central connections (the bits above).
+  // The GATT server keeps per-connection state (indications, prepared writes) for
+  // as many connections as the peripheral number, but every connection takes one,
+  // also the central role's: 2, for one connection in each role. The glue accepts
+  // one central at a time (bleLinkEstablished()).
+  cfg.ConnectNumber = 2 | (1 << 2);
   cfg.tsCB = bleTemperature;
 #if !defined(ARDUINOBLE_LSE)
   cfg.rcCB = bleCalibrateLsi;
@@ -332,7 +336,7 @@ static bool bleLibInit(void) {
 
 /* connection */
 
-static void bleCallDeviceEventHandler(BLEDeviceEvent event, const BLEDevice &device) {
+void bleStackDeviceEvent(BLEDeviceEvent event, const BLEDevice &device) {
   if (bleDeviceEventHandlers[event] != NULL) {
     bleDeviceEventHandlers[event](device);
   }
@@ -342,7 +346,7 @@ BLEDevice bleStackCentral() {
   if (bleConnHandle == GAP_CONNHANDLE_INIT) {
     return BLEDevice();
   }
-  return BLEDevice(bleConnHandle, bleConnAddrType, bleConnAddr);
+  return BLEDevice(bleConnAddrType, bleConnAddr);
 }
 
 static void bleResetSubscriptions(uint16_t connHandle) {
@@ -360,11 +364,17 @@ static void bleResetSubscriptions(uint16_t connHandle) {
 
 static void bleLinkEstablished(gapRoleEvent_t *pEvent) {
   gapEstLinkReqEvent_t *event = (gapEstLinkReqEvent_t *)pEvent;
+  if (event->connRole == GAP_PROFILE_CENTRAL) {
+    return;  // a connection of the central role (BLECentral.cpp)
+  }
   if (bleConnHandle != GAP_CONNHANDLE_INIT) {
     GAPRole_TerminateLink(event->connectionHandle);
     return;
   }
   bleConnHandle = event->connectionHandle;
+  // with room for two peripheral connections the stack would go on advertising
+  uint8_t advEnable = FALSE;
+  GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(advEnable), &advEnable);
   bleConnAddrType = event->devAddrType;
   memcpy(bleConnAddr, event->devAddr, B_ADDR_LEN);
   bleMtu = ATT_MTU_SIZE;
@@ -374,7 +384,7 @@ static void bleLinkEstablished(gapRoleEvent_t *pEvent) {
   if (bleConnIntervalSet) {
     tmos_start_task(bleTaskId, EVT_PARAM_UPDATE, MS1_TO_SYSTEM_TIME(PARAM_UPDATE_DELAY_MS));
   }
-  bleCallDeviceEventHandler(BLEConnected, bleStackCentral());
+  bleStackDeviceEvent(BLEConnected, bleStackCentral());
 }
 
 static void bleLinkTerminated(gapRoleEvent_t *pEvent) {
@@ -392,7 +402,7 @@ static void bleLinkTerminated(gapRoleEvent_t *pEvent) {
     uint8_t enable = TRUE;
     GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(enable), &enable);
   }
-  bleCallDeviceEventHandler(BLEDisconnected, central);
+  bleStackDeviceEvent(BLEDisconnected, central);
 }
 
 static void bleStateChange(gapRole_States_t newState, gapRoleEvent_t *pEvent) {
@@ -429,7 +439,7 @@ static void bleParamUpdate(uint16_t connHandle, uint16_t connInterval, uint16_t 
   (void)connSlaveLatency;
   (void)connTimeout;
   if (connHandle == bleConnHandle) {
-    bleCallDeviceEventHandler(BLEConnectionParamsUpdated, bleStackCentral());
+    bleStackDeviceEvent(BLEConnectionParamsUpdated, bleStackCentral());
   }
 }
 
@@ -458,6 +468,9 @@ static void bleLinkDbCallback(uint16_t connHandle, uint8_t changeType) {
 /* the TMOS task */
 
 static void bleProcessGattMessage(gattMsgEvent_t *msg) {
+  if (bleCentralGattMessage(msg)) {
+    return;
+  }
   if (msg->method == ATT_MTU_UPDATED_EVENT) {
     if (msg->connHandle == bleConnHandle) {
       bleMtu = msg->msg.mtuEvt.MTU;
@@ -474,6 +487,8 @@ static uint16_t bleProcessEvent(uint8_t taskId, uint16_t events) {
     if (msg != NULL) {
       if (((tmos_event_hdr_t *)msg)->event == GATT_MSG_EVENT) {
         bleProcessGattMessage((gattMsgEvent_t *)msg);
+        // frees the payload of responses and notifications (nothing for the others)
+        GATT_bm_free(&((gattMsgEvent_t *)msg)->msg, ((gattMsgEvent_t *)msg)->method);
       }
       tmos_msg_deallocate(msg);
     }
@@ -481,6 +496,7 @@ static uint16_t bleProcessEvent(uint8_t taskId, uint16_t events) {
   }
   if (events & EVT_START_DEVICE) {
     GAPRole_PeripheralStartDevice(bleTaskId, &bleBondCallbacks, &bleRoleCallbacks);
+    bleCentralStartDevice();
     return events ^ EVT_START_DEVICE;
   }
   if (events & EVT_READ_RSSI) {
@@ -710,7 +726,7 @@ static bool bleRegisterService(BLELocalService *service) {
 
 /* notifications and indications */
 
-static void blePollOnce(void) {
+void bleStackPollOnce(void) {
   if (!bleStarted || blePolling) {
     return;
   }
@@ -742,7 +758,7 @@ void bleStackSendValue(BLELocalCharacteristic *c) {
     // one indication at a time: wait for the confirmation of the last one
     uint32_t start = millis();
     while (bleIndicationPending && bleConnHandle == connHandle && millis() - start < 1000) {
-      blePollOnce();
+      bleStackPollOnce();
     }
   }
 
@@ -785,13 +801,13 @@ void bleStackSendValue(BLELocalCharacteristic *c) {
       break;
     }
     // TX buffers full: let the stack send, then retry
-    blePollOnce();
+    bleStackPollOnce();
   }
 }
 
 /* the stack */
 
-static bool bleStackBegin(void) {
+bool bleStackBegin(void) {
   if (bleStarted) {
     return true;
   }
@@ -801,10 +817,11 @@ static bool bleStackBegin(void) {
   if (!bleTimeInit()) {
     return false;
   }
-  if (GAPRole_PeripheralInit() != SUCCESS) {
+  if (GAPRole_PeripheralInit() != SUCCESS || GAPRole_CentralInit() != SUCCESS) {
     return false;
   }
   bleTaskId = TMOS_ProcessEventRegister(bleProcessEvent);
+  bleCentralInit();
 
   uint8_t advEnable = FALSE;
   GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(advEnable), &advEnable);
@@ -840,74 +857,70 @@ static bool bleStackBegin(void) {
   tmos_set_event(bleTaskId, EVT_START_DEVICE);
   tmos_start_task(bleTaskId, EVT_CALIBRATION, MS1_TO_SYSTEM_TIME(BLE_CALIBRATION_PERIOD_MS));
 
-  // wait for GAP to come up, so that the address is known and advertising works
+  // wait for both roles to come up, so that the address is known and advertising
+  // and scanning work
   uint32_t start = millis();
-  while (!bleRoleStarted && millis() - start < 1000) {
-    blePollOnce();
+  while (!(bleRoleStarted && bleCentralReady()) && millis() - start < 1000) {
+    bleStackPollOnce();
   }
-  return bleRoleStarted;
+  return bleRoleStarted && bleCentralReady();
 }
 
-/* BLEDevice */
+/* the interface for the API classes (BLEStack.h, BLEStackWch.h) */
 
-BLEDevice::BLEDevice() : _connHandle(GAP_CONNHANDLE_INIT), _addressType(0) {
-  memset(_address, 0, sizeof(_address));
+bool bleStackStarted(void) {
+  return bleStarted;
 }
 
-BLEDevice::BLEDevice(uint16_t connHandle, uint8_t addressType, const uint8_t address[6])
-  : _connHandle(connHandle), _addressType(addressType) {
-  memcpy(_address, address, sizeof(_address));
+bool bleStackBusy(void) {
+  return blePolling;
 }
 
-void BLEDevice::poll() {
-  BLE.poll();
+uint8_t bleStackTaskId(void) {
+  return bleTaskId;
 }
 
-void BLEDevice::poll(unsigned long timeout) {
-  BLE.poll(timeout);
+uint16_t bleStackMaxMtu(void) {
+  return ARDUINOBLE_BUFF_MAX_LEN - 4;  // L2CAP header
 }
 
-bool BLEDevice::connected() const {
-  BLE.poll();
-  return _connHandle != GAP_CONNHANDLE_INIT && _connHandle == bleConnHandle;
+gapBondCBs_t *bleStackBondCallbacks(void) {
+  return &bleBondCallbacks;
 }
 
-bool BLEDevice::disconnect() {
-  if (_connHandle == GAP_CONNHANDLE_INIT || _connHandle != bleConnHandle) {
+bool bleStackConnectionInterval(uint16_t *minimum, uint16_t *maximum, uint16_t *supervisionTimeout) {
+  if (!bleConnIntervalSet) {
     return false;
   }
-  return GAPRole_TerminateLink(_connHandle) == SUCCESS;
+  *minimum = bleConnIntervalMin;
+  *maximum = bleConnIntervalMax;
+  *supervisionTimeout = bleSupervisionTimeout;
+  return true;
 }
 
-static String bleFormatAddress(const uint8_t address[6]) {
+uint16_t bleStackConnection(const uint8_t address[6]) {
+  if (bleConnHandle != GAP_CONNHANDLE_INIT && memcmp(address, bleConnAddr, B_ADDR_LEN) == 0) {
+    return bleConnHandle;
+  }
+  return bleCentralPeerIs(address) ? bleCentralConnection() : BLE_NO_CONNECTION;
+}
+
+int bleStackRssi(uint16_t connHandle) {
+  if (connHandle == bleConnHandle && connHandle != GAP_CONNHANDLE_INIT) {
+    return bleRssi;
+  }
+  return bleCentralRssi(connHandle);
+}
+
+bool bleStackDisconnect(uint16_t connHandle) {
+  return connHandle != BLE_NO_CONNECTION && GAPRole_TerminateLink(connHandle) == SUCCESS;
+}
+
+String bleStackFormatAddress(const uint8_t address[6]) {
   char str[18];
   snprintf(str, sizeof(str), "%02x:%02x:%02x:%02x:%02x:%02x", address[5], address[4], address[3],
            address[2], address[1], address[0]);
   return String(str);
-}
-
-String BLEDevice::address() const {
-  return bleFormatAddress(_address);
-}
-
-int BLEDevice::rssi() {
-  if (_connHandle != GAP_CONNHANDLE_INIT && _connHandle == bleConnHandle) {
-    return bleRssi;
-  }
-  return 127;
-}
-
-BLEDevice::operator bool() const {
-  static const uint8_t zeros[6] = {0};
-  return memcmp(_address, zeros, sizeof(zeros)) != 0;
-}
-
-bool BLEDevice::operator==(const BLEDevice &rhs) const {
-  return _addressType == rhs._addressType && memcmp(_address, rhs._address, sizeof(_address)) == 0;
-}
-
-bool BLEDevice::operator!=(const BLEDevice &rhs) const {
-  return !(*this == rhs);
 }
 
 /* BLELocalDevice */
@@ -923,33 +936,38 @@ int BLELocalDevice::begin() {
 
 void BLELocalDevice::end() {
   stopAdvertise();
+  stopScan();
   disconnect();
 }
 
 void BLELocalDevice::poll() {
   // TMOS_SystemProcess() runs one task per call: give pending events a few turns
   for (int i = 0; i < 8; i++) {
-    blePollOnce();
+    bleStackPollOnce();
   }
 }
 
 void BLELocalDevice::poll(unsigned long timeout) {
   uint32_t start = millis();
   do {
-    blePollOnce();
+    bleStackPollOnce();
   } while (millis() - start < timeout);
 }
 
 bool BLELocalDevice::connected() const {
   BLE.poll();
-  return bleConnHandle != GAP_CONNHANDLE_INIT;
+  return bleConnHandle != GAP_CONNHANDLE_INIT || bleCentralConnection() != BLE_NO_CONNECTION;
 }
 
 bool BLELocalDevice::disconnect() {
-  if (bleConnHandle == GAP_CONNHANDLE_INIT) {
-    return false;
+  bool any = false;
+  if (bleConnHandle != GAP_CONNHANDLE_INIT) {
+    any |= GAPRole_TerminateLink(bleConnHandle) == SUCCESS;
   }
-  return GAPRole_TerminateLink(bleConnHandle) == SUCCESS;
+  if (bleCentralConnection() != BLE_NO_CONNECTION) {
+    any |= GAPRole_TerminateLink(bleCentralConnection()) == SUCCESS;
+  }
+  return any;
 }
 
 String BLELocalDevice::address() const {
@@ -959,7 +977,7 @@ String BLELocalDevice::address() const {
   } else {
     FLASH_GetMACAddress(address);
   }
-  return bleFormatAddress(address);
+  return bleStackFormatAddress(address);
 }
 
 int BLELocalDevice::rssi() {

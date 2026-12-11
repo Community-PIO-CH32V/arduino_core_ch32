@@ -1,60 +1,88 @@
 /*
   ArduinoBLE for the CH32V208: BLEService, BLECharacteristic and BLEDescriptor, the
-  handles to the attribute objects in local/
+  handles to the attribute objects in local/ (own services) and remote/ (services
+  of a peripheral, in the central role)
 */
 
-#include "BLEService.h"
+#include "BLEDevice.h"
 #include "local/BLELocalAttribute.h"
+#include "remote/BLERemoteAttribute.h"
 
 // helpers for the handle classes: retain the new object, release the old one
-template <typename T> static T *bleRetain(T *local) {
-  if (local != NULL) {
-    local->retain();
+template <typename T> static T *bleRetain(T *attribute) {
+  if (attribute != NULL) {
+    attribute->retain();
   }
-  return local;
+  return attribute;
 }
 
-template <typename T> static void bleRelease(T *local) {
-  if (local != NULL && local->release() == 0) {
-    delete local;
+template <typename T> static void bleRelease(T *attribute) {
+  if (attribute != NULL && attribute->release() == 0) {
+    delete attribute;
   }
+}
+
+template <typename T> static void bleAssign(T *&mine, T *theirs) {
+  T *old = mine;
+  mine = bleRetain(theirs);
+  bleRelease(old);
+}
+
+static int bleCopyValue(const uint8_t *from, int fromLength, uint8_t to[], int length) {
+  int n = fromLength < length ? fromLength : length;
+  if (n > 0) {
+    memcpy(to, from, n);
+  }
+  return n > 0 ? n : 0;
 }
 
 /* BLEDescriptor */
 
-BLEDescriptor::BLEDescriptor() : _local(NULL) {}
+BLEDescriptor::BLEDescriptor() : _local(NULL), _remote(NULL) {}
 
 BLEDescriptor::BLEDescriptor(const char *uuid, const uint8_t value[], int valueSize)
-  : _local(bleRetain(new BLELocalDescriptor(uuid, value, valueSize))) {}
+  : _local(bleRetain(new BLELocalDescriptor(uuid, value, valueSize))), _remote(NULL) {}
 
 BLEDescriptor::BLEDescriptor(const char *uuid, const char *value)
-  : _local(bleRetain(new BLELocalDescriptor(uuid, (const uint8_t *)value, strlen(value)))) {}
+  : _local(bleRetain(new BLELocalDescriptor(uuid, (const uint8_t *)value, strlen(value)))), _remote(NULL) {}
 
-BLEDescriptor::BLEDescriptor(const BLEDescriptor &other) : _local(bleRetain(other._local)) {}
+BLEDescriptor::BLEDescriptor(const BLEDescriptor &other)
+  : _local(bleRetain(other._local)), _remote(bleRetain(other._remote)) {}
+
+BLEDescriptor::BLEDescriptor(BLERemoteDescriptor *remote) : _local(NULL), _remote(bleRetain(remote)) {}
 
 BLEDescriptor::~BLEDescriptor() {
   bleRelease(_local);
+  bleRelease(_remote);
 }
 
 BLEDescriptor &BLEDescriptor::operator=(const BLEDescriptor &other) {
   if (this != &other) {
-    BLELocalDescriptor *old = _local;
-    _local = bleRetain(other._local);
-    bleRelease(old);
+    bleAssign(_local, other._local);
+    bleAssign(_remote, other._remote);
   }
   return *this;
 }
 
 const char *BLEDescriptor::uuid() const {
-  return _local ? _local->uuid() : "";
+  if (_local) {
+    return _local->uuid();
+  }
+  return _remote ? _remote->uuid() : "";
 }
 
 int BLEDescriptor::valueSize() const {
-  return _local ? _local->valueSize() : 0;
+  if (_local) {
+    return _local->valueSize();
+  }
+  return _remote ? _remote->valueLength() : 0;
 }
 
 const uint8_t *BLEDescriptor::value() const {
-  return _local ? _local->value() : NULL;
+  if (_local) {
+    return _local->value();
+  }
+  return _remote ? _remote->value() : NULL;
 }
 
 int BLEDescriptor::valueLength() const {
@@ -62,88 +90,142 @@ int BLEDescriptor::valueLength() const {
 }
 
 uint8_t BLEDescriptor::operator[](int offset) const {
-  return (_local && offset >= 0 && offset < _local->valueSize()) ? _local->value()[offset] : 0;
+  if (_local) {
+    return (offset >= 0 && offset < _local->valueSize()) ? _local->value()[offset] : 0;
+  }
+  return _remote ? (*_remote)[offset] : 0;
 }
 
 int BLEDescriptor::readValue(uint8_t value[], int length) {
-  int n = valueLength();
-  if (n > length) {
-    n = length;
+  if (_remote && !_remote->read()) {
+    return 0;
   }
-  if (n > 0) {
-    memcpy(value, this->value(), n);
-  }
-  return n;
+  return bleCopyValue(this->value(), valueLength(), value, length);
 }
 
 int BLEDescriptor::readValue(void *value, int length) {
   return readValue((uint8_t *)value, length);
 }
 
+int BLEDescriptor::readValue(uint8_t &value) {
+  value = 0;
+  return readValue((uint8_t *)&value, sizeof(value));
+}
+
+int BLEDescriptor::readValue(int8_t &value) {
+  value = 0;
+  return readValue((uint8_t *)&value, sizeof(value));
+}
+
+int BLEDescriptor::readValue(uint16_t &value) {
+  value = 0;
+  return readValue((uint8_t *)&value, sizeof(value));
+}
+
+int BLEDescriptor::readValue(int16_t &value) {
+  value = 0;
+  return readValue((uint8_t *)&value, sizeof(value));
+}
+
+int BLEDescriptor::readValue(uint32_t &value) {
+  value = 0;
+  return readValue((uint8_t *)&value, sizeof(value));
+}
+
+int BLEDescriptor::readValue(int32_t &value) {
+  value = 0;
+  return readValue((uint8_t *)&value, sizeof(value));
+}
+
 BLEDescriptor::operator bool() const {
-  return _local != NULL;
+  return _local != NULL || _remote != NULL;
+}
+
+bool BLEDescriptor::read() {
+  return _remote ? _remote->read() : false;
 }
 
 /* BLECharacteristic */
 
-BLECharacteristic::BLECharacteristic() : _local(NULL) {}
+BLECharacteristic::BLECharacteristic() : _local(NULL), _remote(NULL) {}
 
 BLECharacteristic::BLECharacteristic(const char *uuid, uint16_t properties, int valueSize, bool fixedLength)
-  : _local(bleRetain(new BLELocalCharacteristic(uuid, properties, valueSize, fixedLength))) {}
+  : _local(bleRetain(new BLELocalCharacteristic(uuid, properties, valueSize, fixedLength))), _remote(NULL) {}
 
 BLECharacteristic::BLECharacteristic(const char *uuid, uint16_t properties, const char *value)
-  : _local(bleRetain(new BLELocalCharacteristic(uuid, properties, value))) {}
+  : _local(bleRetain(new BLELocalCharacteristic(uuid, properties, value))), _remote(NULL) {}
 
-BLECharacteristic::BLECharacteristic(const BLECharacteristic &other) : _local(bleRetain(other._local)) {}
+BLECharacteristic::BLECharacteristic(const BLECharacteristic &other)
+  : _local(bleRetain(other._local)), _remote(bleRetain(other._remote)) {}
 
-BLECharacteristic::BLECharacteristic(BLELocalCharacteristic *local) : _local(bleRetain(local)) {}
+BLECharacteristic::BLECharacteristic(BLELocalCharacteristic *local) : _local(bleRetain(local)), _remote(NULL) {}
+
+BLECharacteristic::BLECharacteristic(BLERemoteCharacteristic *remote) : _local(NULL), _remote(bleRetain(remote)) {}
 
 BLECharacteristic::~BLECharacteristic() {
   bleRelease(_local);
+  bleRelease(_remote);
 }
 
 BLECharacteristic &BLECharacteristic::operator=(const BLECharacteristic &other) {
   if (this != &other) {
-    BLELocalCharacteristic *old = _local;
-    _local = bleRetain(other._local);
-    bleRelease(old);
+    bleAssign(_local, other._local);
+    bleAssign(_remote, other._remote);
   }
   return *this;
 }
 
 const char *BLECharacteristic::uuid() const {
-  return _local ? _local->uuid() : "";
+  if (_local) {
+    return _local->uuid();
+  }
+  return _remote ? _remote->uuid() : "";
 }
 
 uint8_t BLECharacteristic::properties() const {
-  return _local ? _local->properties() : 0;
+  if (_local) {
+    return _local->properties();
+  }
+  return _remote ? _remote->properties() : 0;
 }
 
 int BLECharacteristic::valueSize() const {
-  return _local ? _local->valueSize() : 0;
+  if (_local) {
+    return _local->valueSize();
+  }
+  return _remote ? _remote->valueLength() : 0;
 }
 
 const uint8_t *BLECharacteristic::value() const {
-  return _local ? _local->value() : NULL;
+  if (_local) {
+    return _local->value();
+  }
+  return _remote ? _remote->value() : NULL;
 }
 
 int BLECharacteristic::valueLength() const {
-  return _local ? _local->valueLength() : 0;
+  if (_local) {
+    return _local->valueLength();
+  }
+  return _remote ? _remote->valueLength() : 0;
 }
 
 uint8_t BLECharacteristic::operator[](int offset) const {
-  return (_local && offset >= 0 && offset < _local->valueLength()) ? _local->value()[offset] : 0;
+  if (_local) {
+    return (offset >= 0 && offset < _local->valueLength()) ? _local->value()[offset] : 0;
+  }
+  return _remote ? (*_remote)[offset] : 0;
 }
 
 int BLECharacteristic::readValue(uint8_t value[], int length) {
-  int n = valueLength();
-  if (n > length) {
-    n = length;
+  if (_remote) {
+    // like ArduinoBLE: read from the peripheral, unless a notification or
+    // indication brought a value that wasn't read yet
+    if (_remote->updatedValueRead() && canRead() && !read()) {
+      return 0;
+    }
   }
-  if (n > 0) {
-    memcpy(value, this->value(), n);
-  }
-  return n;
+  return bleCopyValue(this->value(), valueLength(), value, length);
 }
 
 int BLECharacteristic::readValue(void *value, int length) {
@@ -181,8 +263,10 @@ int BLECharacteristic::readValue(int32_t &value) {
 }
 
 int BLECharacteristic::writeValue(const uint8_t value[], int length, bool withResponse) {
-  (void)withResponse;  // only for remote characteristics
-  return _local ? _local->writeValue(value, length) : 0;
+  if (_local) {
+    return _local->writeValue(value, length);
+  }
+  return _remote ? _remote->writeValue(value, length, withResponse) : 0;
 }
 
 int BLECharacteristic::writeValue(const void *value, int length, bool withResponse) {
@@ -218,7 +302,7 @@ int BLECharacteristic::writeValue(int32_t value, bool withResponse) {
 }
 
 int BLECharacteristic::broadcast() {
-  return 0;  // not supported by the peripheral role
+  return 0;  // not supported
 }
 
 bool BLECharacteristic::written() {
@@ -229,6 +313,10 @@ bool BLECharacteristic::subscribed() {
   return _local ? _local->subscribed() : false;
 }
 
+bool BLECharacteristic::valueUpdated() {
+  return _remote ? _remote->valueUpdated() : false;
+}
+
 void BLECharacteristic::addDescriptor(BLEDescriptor &descriptor) {
   if (_local && descriptor.local()) {
     _local->addDescriptor(descriptor.local());
@@ -236,44 +324,119 @@ void BLECharacteristic::addDescriptor(BLEDescriptor &descriptor) {
 }
 
 BLECharacteristic::operator bool() const {
-  return _local != NULL;
+  return _local != NULL || _remote != NULL;
 }
 
 void BLECharacteristic::setEventHandler(int event, BLECharacteristicEventHandler eventHandler) {
   if (_local) {
     _local->setEventHandler(event, eventHandler);
   }
+  if (_remote) {
+    _remote->setEventHandler(event, eventHandler);
+  }
 }
 
 int BLECharacteristic::descriptorCount() const {
-  return _local ? _local->descriptorCount() : 0;
+  if (_local) {
+    return _local->descriptorCount();
+  }
+  return _remote ? _remote->descriptorCount() : 0;
+}
+
+bool BLECharacteristic::hasDescriptor(const char *uuid) const {
+  return hasDescriptor(uuid, 0);
+}
+
+bool BLECharacteristic::hasDescriptor(const char *uuid, int index) const {
+  return (bool)descriptor(uuid, index);
+}
+
+BLEDescriptor BLECharacteristic::descriptor(int index) const {
+  if (_remote && index >= 0 && index < (int)_remote->descriptorCount()) {
+    return BLEDescriptor(_remote->descriptor(index));
+  }
+  return BLEDescriptor();
+}
+
+BLEDescriptor BLECharacteristic::descriptor(const char *uuid) const {
+  return descriptor(uuid, 0);
+}
+
+BLEDescriptor BLECharacteristic::descriptor(const char *uuid, int index) const {
+  if (_remote) {
+    for (unsigned int i = 0; i < _remote->descriptorCount(); i++) {
+      BLERemoteDescriptor *d = _remote->descriptor(i);
+      if (d->hasUuid(uuid) && index-- == 0) {
+        return BLEDescriptor(d);
+      }
+    }
+  }
+  return BLEDescriptor();
+}
+
+bool BLECharacteristic::canRead() {
+  return _remote && (properties() & BLERead);
+}
+
+bool BLECharacteristic::read() {
+  return _remote ? _remote->read() : false;
+}
+
+bool BLECharacteristic::canWrite() {
+  return _remote && (properties() & (BLEWrite | BLEWriteWithoutResponse));
+}
+
+bool BLECharacteristic::canSubscribe() {
+  return _remote && (properties() & (BLENotify | BLEIndicate));
+}
+
+bool BLECharacteristic::subscribe() {
+  if (!_remote) {
+    return false;
+  }
+  // like ArduinoBLE: indications if the characteristic has them, else notifications
+  return _remote->writeCccd((properties() & BLEIndicate) ? 0x0002 : 0x0001);
+}
+
+bool BLECharacteristic::canUnsubscribe() {
+  return canSubscribe();
+}
+
+bool BLECharacteristic::unsubscribe() {
+  return _remote ? _remote->writeCccd(0x0000) : false;
 }
 
 /* BLEService */
 
-BLEService::BLEService() : _local(NULL) {}
+BLEService::BLEService() : _local(NULL), _remote(NULL) {}
 
-BLEService::BLEService(const char *uuid) : _local(bleRetain(new BLELocalService(uuid))) {}
+BLEService::BLEService(const char *uuid) : _local(bleRetain(new BLELocalService(uuid))), _remote(NULL) {}
 
-BLEService::BLEService(const BLEService &other) : _local(bleRetain(other._local)) {}
+BLEService::BLEService(const BLEService &other)
+  : _local(bleRetain(other._local)), _remote(bleRetain(other._remote)) {}
 
-BLEService::BLEService(BLELocalService *local) : _local(bleRetain(local)) {}
+BLEService::BLEService(BLELocalService *local) : _local(bleRetain(local)), _remote(NULL) {}
+
+BLEService::BLEService(BLERemoteService *remote) : _local(NULL), _remote(bleRetain(remote)) {}
 
 BLEService::~BLEService() {
   bleRelease(_local);
+  bleRelease(_remote);
 }
 
 BLEService &BLEService::operator=(const BLEService &other) {
   if (this != &other) {
-    BLELocalService *old = _local;
-    _local = bleRetain(other._local);
-    bleRelease(old);
+    bleAssign(_local, other._local);
+    bleAssign(_remote, other._remote);
   }
   return *this;
 }
 
 const char *BLEService::uuid() const {
-  return _local ? _local->uuid() : "";
+  if (_local) {
+    return _local->uuid();
+  }
+  return _remote ? _remote->uuid() : "";
 }
 
 void BLEService::addCharacteristic(BLECharacteristic &characteristic) {
@@ -283,35 +446,60 @@ void BLEService::addCharacteristic(BLECharacteristic &characteristic) {
 }
 
 BLEService::operator bool() const {
-  return _local != NULL;
+  return _local != NULL || _remote != NULL;
 }
 
 int BLEService::characteristicCount() const {
-  return _local ? _local->characteristicCount() : 0;
+  if (_local) {
+    return _local->characteristicCount();
+  }
+  return _remote ? _remote->characteristicCount() : 0;
 }
 
 bool BLEService::hasCharacteristic(const char *uuid) const {
-  return (bool)characteristic(uuid);
+  return hasCharacteristic(uuid, 0);
+}
+
+bool BLEService::hasCharacteristic(const char *uuid, int index) const {
+  return (bool)characteristic(uuid, index);
 }
 
 BLECharacteristic BLEService::characteristic(int index) const {
-  if (_local == NULL || index < 0) {
+  if (index < 0) {
     return BLECharacteristic();
   }
-  BLELocalCharacteristic *c = _local->characteristic(index);
-  return c ? BLECharacteristic(c) : BLECharacteristic();
+  if (_local) {
+    BLELocalCharacteristic *c = _local->characteristic(index);
+    return c ? BLECharacteristic(c) : BLECharacteristic();
+  }
+  if (_remote) {
+    BLERemoteCharacteristic *c = _remote->characteristic(index);
+    return c ? BLECharacteristic(c) : BLECharacteristic();
+  }
+  return BLECharacteristic();
 }
 
 BLECharacteristic BLEService::characteristic(const char *uuid) const {
-  if (_local == NULL) {
-    return BLECharacteristic();
+  return characteristic(uuid, 0);
+}
+
+BLECharacteristic BLEService::characteristic(const char *uuid, int index) const {
+  if (_local) {
+    BLEUuid wanted(uuid);
+    for (unsigned int i = 0; i < _local->characteristicCount(); i++) {
+      BLELocalCharacteristic *c = _local->characteristic(i);
+      const BLEUuid &have = c->uuidData();
+      if (wanted.equals(have.data(), have.length()) && index-- == 0) {
+        return BLECharacteristic(c);
+      }
+    }
   }
-  BLEUuid wanted(uuid);
-  for (unsigned int i = 0; i < _local->characteristicCount(); i++) {
-    BLELocalCharacteristic *c = _local->characteristic(i);
-    const BLEUuid &have = c->uuidData();
-    if (have.length() == wanted.length() && memcmp(have.data(), wanted.data(), have.length()) == 0) {
-      return BLECharacteristic(c);
+  if (_remote) {
+    for (unsigned int i = 0; i < _remote->characteristicCount(); i++) {
+      BLERemoteCharacteristic *c = _remote->characteristic(i);
+      if (c->hasUuid(uuid) && index-- == 0) {
+        return BLECharacteristic(c);
+      }
     }
   }
   return BLECharacteristic();

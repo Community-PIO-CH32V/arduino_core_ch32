@@ -2,7 +2,8 @@
 
 Bluetooth Low Energy for the CH32V208 with the API of the
 [ArduinoBLE](https://github.com/arduino-libraries/ArduinoBLE) library, so that
-ArduinoBLE peripheral sketches and tutorials work unchanged.
+ArduinoBLE sketches and tutorials work unchanged, as a peripheral and as a
+central.
 
 Underneath is WCH's BLE stack, `libwchble.a` V1.4 from WCH's EVT
 (`EVT/EXAM/BLE/LIB` in [openwch/ch32v20x](https://github.com/openwch/ch32v20x)).
@@ -38,9 +39,28 @@ The peripheral role:
   WCH's examples, not tested yet)
 - CH32V208 specific: `BLE.setTxPower(dBm)` (-18 to +7 dBm)
 
-Not supported (yet): the central role (`BLE.scan()`, connecting to
-peripherals, `discoverAttributes()`, remote characteristics), more than one
-connection, passkey pairing, `broadcast()`.
+The central role:
+
+- scanning: `BLE.scan()`, `scanForName()`, `scanForUuid()`,
+  `scanForAddress()` (each with or without duplicates), `stopScan()`,
+  `available()`, the `BLEDiscovered` event
+- `BLEDevice` of a scanned peripheral: `address()`, `rssi()`, `localName()`,
+  `hasLocalName()`, `advertisedServiceUuid()`, `advertisedServiceUuidCount()`,
+  `hasAdvertisedServiceUuid()`, `advertisementData()`, `manufacturerData()`,
+  `connect()`, `discoverAttributes()`, `discoverService()`, `deviceName()`,
+  `appearance()`, `service()`, `characteristic()`, `rssi()`, `disconnect()`
+- remote services, characteristics and descriptors: `read()`, `readValue()`,
+  `writeValue()` (with and without response, long values with prepared
+  writes), `subscribe()`/`unsubscribe()` for notifications and indications,
+  `valueUpdated()`, the `BLEUpdated` event handler
+- `BLE.setTimeout(ms)`: how long `connect()` and GATT requests wait (5 s)
+
+Both roles work at the same time: one connection as a peripheral and one as a
+central. Advertising stops while a central is connected and starts again
+after it disconnects, as before.
+
+Not supported (yet): more than one connection per role, passkey pairing,
+`broadcast()`.
 
 ## How it runs
 
@@ -52,11 +72,11 @@ poll.
 
 ## Resources
 
-- **Flash:** the stack is about 145 KB. The CH32V208WB board therefore offers 448 KB
+- **Flash:** the stack is about 145 KB, the central role adds about 38 KB. The CH32V208WB board therefore offers 448 KB
   of flash, like WCH's BLE projects. Code beyond the first 128 KB runs from the
   slower part of the flash. Time-critical code of the stack (`.highcode`) is
   placed first.
-- **RAM:** about 11 KB, 8 KB of which is the stack's heap.
+- **RAM:** about 13 KB, 8 KB of which is the stack's heap.
 - **Bonding data:** 768 bytes of flash at `0x08077C00` (behind the 448 KB).
 - **Clocks:** the radio needs the 32 MHz crystal (HSE). When the PLL runs from
   the HSI, `BLE.begin()` moves it to the HSE at the same frequency: with the PLL
@@ -81,11 +101,12 @@ Build flags (`-D...`) for special cases:
 | `ARDUINOBLE_SNV_ADDR` | `0x08077C00` | bonding data in flash |
 | `ARDUINOBLE_SNV_NUM` | 3 | 256 byte blocks of bonding data |
 | `ARDUINOBLE_LSE` | not set | use a 32.768 kHz crystal instead of the LSI |
+| `ARDUINOBLE_SCAN_DEVICES` | 128 | devices a scan without duplicates remembers |
 
 ## PlatformIO
 
-The library comes with the core. Until the platform knows the V208's full
-flash size, set it in `platformio.ini`:
+The library comes with the core. Platform versions that still give the V208 only
+the zero-wait flash as program size need, in `platformio.ini`:
 
 ```ini
 board_upload.maximum_size = 458752
