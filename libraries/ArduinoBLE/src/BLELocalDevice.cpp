@@ -516,9 +516,13 @@ void bleStackApplyBondParameters(void) {
   GAPBondMgr_SetParameter(GAPBOND_CENT_MITM_PROTECTION, sizeof(mitm), &mitm);
   GAPBondMgr_SetParameter(GAPBOND_CENT_IO_CAPABILITIES, sizeof(ioCap), &ioCap);
   GAPBondMgr_SetParameter(GAPBOND_CENT_BONDING_ENABLED, sizeof(bonding), &bonding);
-  // LE Secure Connections needs P-256 and AES-CMAC from the application
-  // (GAPBondMgr_EccInit()): legacy pairing only
+  // LE Secure Connections when the peer supports it (the cryptography:
+  // BLESecureConnections.cpp), else legacy pairing
+#if defined(ARDUINOBLE_NO_SECURE_CONNECTIONS)
   uint8_t sc = FALSE;
+#else
+  uint8_t sc = TRUE;
+#endif
   GAPBondMgr_SetParameter(GAPBOND_PERI_SC_PROTECTION, sizeof(sc), &sc);
   GAPBondMgr_SetParameter(GAPBOND_CENT_SC_PROTECTION, sizeof(sc), &sc);
 }
@@ -947,6 +951,9 @@ bool bleStackBegin(void) {
   GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, bleAdvInterval);
 
   // pairing when asked, with bonding
+#if !defined(ARDUINOBLE_NO_SECURE_CONNECTIONS)
+  bleSecureConnectionsInit();
+#endif
   bleStackApplyBondParameters();
 
   GGS_AddService(GATT_ALL_SERVICES);
