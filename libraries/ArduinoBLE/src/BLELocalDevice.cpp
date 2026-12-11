@@ -543,7 +543,10 @@ static void blePasscode(uint8_t *deviceAddr, uint16_t connHandle, uint8_t uiInpu
 }
 
 static void blePairState(uint16_t connHandle, uint8_t state, uint8_t status) {
-  if (state == GAPBOND_PAIRING_STATE_STARTED && bleBinaryConfirm && !bleBinaryConfirm()) {
+  // encryption with an existing bond doesn't start a pairing: ONCE and NO
+  // still let bonded devices in
+  if (state == GAPBOND_PAIRING_STATE_STARTED &&
+      (!bleStackPairable() || (bleBinaryConfirm && !bleBinaryConfirm()))) {
     GAP_TerminateAuth(connHandle, SMP_PAIRING_FAILED_UNSPECIFIED);
   }
   if (state == GAPBOND_PAIRING_STATE_COMPLETE && status == SUCCESS && blePairable == ONCE) {
