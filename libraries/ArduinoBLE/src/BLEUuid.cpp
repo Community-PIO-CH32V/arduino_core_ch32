@@ -61,3 +61,43 @@ BLEUuid::BLEUuid(const char *str) : _str(str), _length(0) {
     _length = 16;
   }
 }
+
+void BLEUuid::toString(const uint8_t *data, uint8_t length, char str[37]) {
+  static const char hex[] = "0123456789abcdef";
+  int n = 0;
+  if (length == 2) {
+    for (int i = 1; i >= 0; i--) {
+      str[n++] = hex[data[i] >> 4];
+      str[n++] = hex[data[i] & 0x0f];
+    }
+  } else if (length == 16) {
+    for (int i = 15; i >= 0; i--) {
+      str[n++] = hex[data[i] >> 4];
+      str[n++] = hex[data[i] & 0x0f];
+      if (i == 12 || i == 10 || i == 8 || i == 6) {
+        str[n++] = '-';
+      }
+    }
+  }
+  str[n] = '\0';
+}
+
+static void expandUuid(const uint8_t *data, uint8_t length, uint8_t out[16]) {
+  if (length == 2) {
+    memcpy(out, BASE_UUID, 16);
+    out[12] = data[0];
+    out[13] = data[1];
+  } else {
+    memcpy(out, data, 16);
+  }
+}
+
+bool BLEUuid::equal(const uint8_t *a, uint8_t aLength, const uint8_t *b, uint8_t bLength) {
+  if ((aLength != 2 && aLength != 16) || (bLength != 2 && bLength != 16)) {
+    return false;
+  }
+  uint8_t ea[16], eb[16];
+  expandUuid(a, aLength, ea);
+  expandUuid(b, bLength, eb);
+  return memcmp(ea, eb, 16) == 0;
+}
