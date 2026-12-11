@@ -17,6 +17,9 @@ uint16_t bleStackMaxMtu(void);
 gapBondCBs_t *bleStackBondCallbacks(void);
 // the connection interval set with BLE.setConnectionInterval(), else false
 bool bleStackConnectionInterval(uint16_t *minimum, uint16_t *maximum, uint16_t *supervisionTimeout);
+// pairing mode, IO capabilities, MITM and bonding of both roles, from the sketch's settings
+void bleStackApplyBondParameters(void);
+bool bleStackPairable(void);
 
 /* BLECentral.cpp */
 
@@ -28,5 +31,7 @@ bool bleCentralReady(void);
 // a GATT message of the central connection; false if it isn't one
 bool bleCentralGattMessage(gattMsgEvent_t *msg);
 int bleCentralRssi(uint16_t connHandle);
+// the bond manager's pairing state callback, for any connection
+void bleCentralPairState(uint16_t connHandle, uint8_t state, uint8_t status);
 
 #endif
