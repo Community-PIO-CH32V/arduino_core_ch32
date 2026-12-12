@@ -85,14 +85,26 @@ implements the protocol and leaves the cryptography to the application
   about 0.3 s more per pairing; it checks the peer's public key (invalid curve
   attack)
 - AES-CMAC (f4, f5, f6, g2): on the radio's AES block (`LL_Encrypt()`)
-- the private key comes from the jitter of the LSI against the system clock
-  (the LSI calibration counter), condensed with AES-CMAC: the stack's own
-  random numbers (nonces, legacy keys) come from a linear congruential generator
+
+Random numbers (`BLERandom.cpp`): the stack's own generator, `tmos_rand()`, is
+a linear congruential generator that starts from a constant and adds the RTC
+counter. Its pairing code uses the low 16 bits, which form a generator of their
+own: one nonce seen on the air gives away the next ones, and with them the
+passkey of Secure Connections passkey entry (shown on a CH32V208W: the passkey
+recovered from a capture, each bit before the V208 revealed its nonce). The library therefore feeds the stack from its own
+generator, through `srandCB`, which makes every `tmos_rand()` output random:
+the jitter of the LSI against the system clock (LSI calibration counter),
+condensed and expanded with ChaCha20. Private keys and passkeys take fresh
+samples each time. The chip's RNG described in the reference manual doesn't
+respond on a CH32V208W (its clock enable can't be set).
+
+LE legacy pairing stays as weak as it is everywhere: an eavesdropper of the
+pairing finds its key by trying all passkeys.
 
 WCH's bond manager (V1.4) stores a Secure Connections key only for the
 peripheral role; the library copies it for the central role, so a central
 encrypts again with the bond. `-DARDUINOBLE_NO_SECURE_CONNECTIONS` leaves Secure
-Connections out (about 6 KB less flash).
+Connections out (about 5 KB less flash).
 
 Not supported (yet): more than one connection per role, numeric comparison,
 entering a passkey, `BLEAuthorization`, `broadcast()`.
@@ -108,11 +120,13 @@ poll.
 ## Resources
 
 - **Flash:** the stack is about 145 KB, the central role adds about 38 KB,
-  LE Secure Connections about 6 KB. The CH32V208WB board therefore offers 448 KB
+  LE Secure Connections about 5 KB, the random number generator about 1 KB. The CH32V208WB board therefore offers 448 KB
   of flash, like WCH's BLE projects. Code beyond the first 128 KB runs from the
   slower part of the flash. Time-critical code of the stack (`.highcode`) is
   placed first.
 - **RAM:** about 13 KB, 8 KB of which is the stack's heap.
+- **Time:** `BLE.begin()` collects entropy for about 40 ms; a pairing with
+  Secure Connections takes about 0.3 s more than legacy pairing.
 - **Bonding data:** 768 bytes of flash at `0x08077C00` (behind the 448 KB). The
   stack writes it with interrupts off for a few milliseconds per 256 byte page,
   from the zero-wait flash: while the flash is unlocked for writing, code in

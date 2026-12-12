@@ -12,13 +12,7 @@
   - P-256: micro-ecc v1.1 (utility/micro-ecc, BSD 2-clause). About 130 ms for
     the key pair and 130 ms for the DH key on a CH32V208 at 144 MHz.
   - AES-128: the AES block of the radio (LL_Encrypt()).
-  - random numbers for the private key: the stack's tmos_rand() is a linear
-    congruential generator. They come from the jitter of the LSI against the
-    system clock instead, measured by the LSI calibration counter, condensed
-    with AES-CMAC and expanded with AES in counter mode. The reference manual
-    describes an RNG for the whole CH32V20x family, but on a CH32V208W (chip
-    ID 0x2080051C) its clock enable (RCC_AHBPCENR bit 9) can't be set and its
-    registers at 0x40023C00 read 0.
+  - random numbers for the private key: BLERandom.cpp, with fresh entropy.
 */
 
 #if defined(CH32V208)
@@ -75,72 +69,10 @@ static void bleSwap(uint8_t *dst, const uint8_t *src, size_t length) {
   }
 }
 
-/* random numbers */
+/* random numbers: BLERandom.cpp */
 
-static uint8_t bleRandomKey[16];
-static uint8_t bleRandomCounter[16];
-
-static void bleRandomIncrement(void) {
-  for (int i = 15; i >= 0 && ++bleRandomCounter[i] == 0; i--) {
-  }
-}
-
-// samples of the LSI calibration counter: system clock cycles over two LSI
-// periods, about 94 us each. They spread over about 30 cycles (CH32V208W at
-// 144 MHz); 2 bits per sample, conservatively, give 256 bits.
-#define ENTROPY_SAMPLES 128
-
-static void bleRandomStir(void) {
-  bool lsiOff = RCC_GetFlagStatus(RCC_FLAG_LSIRDY) == RESET;  // with the LSE
-  if (lsiOff) {
-    RCC_LSICmd(ENABLE);
-    while (RCC_GetFlagStatus(RCC_FLAG_LSIRDY) == RESET) {
-    }
-  }
-  uint8_t cfg = OSC->LSI32K_CAL_CFG, ctrl = OSC->LSI32K_CAL_CTRL;
-  OSC->LSI32K_CAL_CFG = cfg & ~RB_OSC_CNT_VLU;
-  uint8_t samples[ENTROPY_SAMPLES * 2 + 16 + 12];
-  for (int i = -2; i < ENTROPY_SAMPLES; i++) {  // the first two values are stale
-    OSC->LSI32K_CAL_CTRL &= ~RB_OSC_CAL_EN;
-    OSC->LSI32K_CAL_CTRL |= RB_OSC_CAL_EN;
-    OSC->LSI32K_CAL_STATR |= RB_OSC_CAL_IF_END;
-    OSC->LSI32K_CAL_STATR |= RB_OSC_CAL_CNT_OV;
-    while (!(OSC->LSI32K_CAL_STATR & RB_OSC_CAL_IF_END)) {
-    }
-    uint16_t value = OSC->LSI32K_CAL_STATR & RB_OSC_CAL_CNT;
-    if (i >= 0) {
-      samples[2 * i] = (uint8_t)value;
-      samples[2 * i + 1] = (uint8_t)(value >> 8);
-    }
-  }
-  OSC->LSI32K_CAL_CFG = cfg;
-  OSC->LSI32K_CAL_CTRL = ctrl;
-  if (lsiOff) {
-    RCC_LSICmd(DISABLE);
-  }
-  // the previous state, and the chip's unique ID: different chips differ even
-  // with little entropy
-  memcpy(samples + ENTROPY_SAMPLES * 2, bleRandomCounter, 16);
-  memcpy(samples + ENTROPY_SAMPLES * 2 + 16, (const void *)0x1FFFF7E8, 12);
-  bleCmac(bleRandomKey, samples, sizeof(samples), bleRandomKey);
-  memset(samples, 0, sizeof(samples));
-}
-
-static int bleRandom(uint8_t *dest, unsigned size) {
-  bleRandomStir();
-  uint8_t block[16];
-  while (size > 0) {
-    bleRandomIncrement();
-    bleAes(bleRandomKey, bleRandomCounter, block);
-    unsigned n = size < 16 ? size : 16;
-    memcpy(dest, block, n);
-    dest += n;
-    size -= n;
-  }
-  // a new key: what was handed out can't be computed from the state
-  bleRandomIncrement();
-  bleAes(bleRandomKey, bleRandomCounter, bleRandomKey);
-  memset(block, 0, sizeof(block));
+static int bleEccRandom(uint8_t *dest, unsigned size) {
+  bleRandomBytes(dest, size);
   return 1;
 }
 
@@ -266,7 +198,7 @@ static gapEccCBs_t bleEccCallbacks = {
 };
 
 void bleSecureConnectionsInit(void) {
-  uECC_set_rng(bleRandom);
+  uECC_set_rng(bleEccRandom);
   GAPBondMgr_EccInit(&bleEccCallbacks);
 }
 
