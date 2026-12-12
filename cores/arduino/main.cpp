@@ -3,7 +3,7 @@
 #include "Arduino.h"
 #include "debug.h"
 
-#if defined(CH32V208)
+#if defined(CH32V20x_D8W)
 // ArduinoBLE (libraries/ArduinoBLE): runs the BLE stack after every loop()
 extern "C" void CH32_BLE_Task(void) __attribute__((weak));
 #endif
@@ -27,7 +27,7 @@ int main( void )
   
     do {
         loop( );
-#if defined(CH32V208)
+#if defined(CH32V20x_D8W)
         if (CH32_BLE_Task) {
             CH32_BLE_Task();
         }
