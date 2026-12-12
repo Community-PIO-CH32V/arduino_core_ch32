@@ -15,7 +15,7 @@
   - random numbers for the private key: BLERandom.cpp, with fresh entropy.
 */
 
-#if defined(CH32V208)
+#if defined(CH32V20x_D8W)
 
 #include <Arduino.h>
 #include <string.h>
