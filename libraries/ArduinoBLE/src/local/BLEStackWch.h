@@ -21,6 +21,15 @@ bool bleStackConnectionInterval(uint16_t *minimum, uint16_t *maximum, uint16_t *
 void bleStackApplyBondParameters(void);
 bool bleStackPairable(void);
 
+/* BLERandom.cpp */
+
+// collects entropy; before BLE_LibInit(), which may call bleRandomSeed() already
+void bleRandomInit(void);
+// the stack's srandCB: 32 random bits, also from an interrupt
+uint32_t bleRandomSeed(void);
+// random bytes with fresh entropy (12 ms): keys, passkeys
+void bleRandomBytes(uint8_t *dest, size_t size);
+
 /* BLESecureConnections.cpp */
 
 // the cryptography of LE Secure Connections (P-256, AES-CMAC) for the bond manager
