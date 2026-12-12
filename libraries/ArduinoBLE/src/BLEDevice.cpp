@@ -2,7 +2,7 @@
   ArduinoBLE for the CH32V208: BLEDevice, a remote device
 */
 
-#if defined(CH32V208)
+#if defined(CH32V20x_D8W)
 
 #include "BLELocalDevice.h"
 #include "BLEUuid.h"
@@ -381,4 +381,4 @@ bool BLEDevice::advertisedUuid(int index, char str[37]) const {
   return false;
 }
 
-#endif  // CH32V208
+#endif  // CH32V20x_D8W

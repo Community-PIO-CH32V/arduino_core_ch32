@@ -18,7 +18,7 @@
   core also calls after every loop(). Event handlers run from there.
 */
 
-#if defined(CH32V208)
+#if defined(CH32V20x_D8W)
 
 #include "BLELocalDevice.h"
 #include "local/BLELocalAttribute.h"
@@ -1334,4 +1334,4 @@ extern "C" void CH32_BLE_Task(void) {
 static BLELocalDevice bleLocalDevice;
 BLELocalDevice &BLE = bleLocalDevice;
 
-#endif  // CH32V208
+#endif  // CH32V20x_D8W
