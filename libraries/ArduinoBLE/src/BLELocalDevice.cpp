@@ -344,8 +344,12 @@ static bool bleLibInit(void) {
   OSC->HSE_CAL_CTRL |= 0x03 << 28;
   OSC->HSE_CAL_CTRL |= 3 << 24;
 
+  // the stack's random numbers: its own generator is predictable (BLERandom.cpp)
+  bleRandomInit();
+
   bleConfig_t cfg;
   memset(&cfg, 0, sizeof(cfg));
+  cfg.srandCB = bleRandomSeed;
   cfg.MEMAddr = (uint32_t)bleHeap;
   cfg.MEMLen = (uint32_t)sizeof(bleHeap);
   cfg.BufMaxLen = ARDUINOBLE_BUFF_MAX_LEN;
@@ -534,7 +538,11 @@ bool bleStackPairable(void) {
 static void blePasscode(uint8_t *deviceAddr, uint16_t connHandle, uint8_t uiInputs, uint8_t uiOutputs) {
   (void)deviceAddr;
   if (uiOutputs && bleDisplayCode) {
-    uint32_t passkey = tmos_rand() % 1000000;
+    uint32_t passkey;
+    do {
+      bleRandomBytes((uint8_t *)&passkey, sizeof(passkey));
+    } while (passkey >= 4294000000u);  // 4294 * 10^6: no bias
+    passkey %= 1000000;
     bleDisplayCode(passkey);
     GAPBondMgr_PasscodeRsp(connHandle, SUCCESS, passkey);
   } else if (!uiInputs && !uiOutputs) {
