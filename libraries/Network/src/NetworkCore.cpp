@@ -1,10 +1,7 @@
 #include "internal/NetworkCore.h"
 #include "NetworkInterface.h"
 
-#if defined(CH32V4x7)
-#define CH32RV_ESIG_UNIID1_ADDR 0x1ffff7e8u
-#define CH32RV_ESIG_UNIID2_ADDR 0x1ffff7ecu
-#endif
+#include "internal/NetworkChip.h"
 
 #ifdef CH32RV_RNG_BASE
 #include <ch32rv_rng.h>

@@ -1,6 +1,8 @@
-/* Ethernet on the CH32V407/467 Synopsys MAC and internal 10/100 PHY.
- * Imported backend paths for the original core's other chips remain guarded
- * by their CH32RV_SERIES_* defines. The community-core port targets V407/467.
+/* Ethernet on the CH32V407/467 Synopsys MAC and internal 10/100 PHY
+ * (NetworkEthernet.cpp), and on the CH32V208 / V203RB 10M MAC and PHY
+ * (NetworkEthernet10m.cpp). Imported backend paths for the original core's
+ * other chips remain guarded by their CH32RV_SERIES_* defines;
+ * internal/NetworkChip.h maps this core's chip macros to them.
  *
  *   #include <Network.h>
  *   Ethernet.begin(); // DHCP unless config() set an address
@@ -20,17 +22,7 @@
  */
 #pragma once
 #include "NetworkInterface.h"
-
-#if defined(CH32V4x7) || defined(CH32RV_SERIES_CH32H417) ||                    \
-    defined(CH32RV_SERIES_CH32V407) || defined(CH32RV_SERIES_CH32V467) ||      \
-    defined(CH32RV_SERIES_CH32V307) || defined(CH32RV_SERIES_CH32V317)
-#define NETWORK_ETHERNET 1
-#define NETWORK_ETHERNET_GMAC 1 /* NetworkEthernet.cpp */
-#elif defined(CH32RV_SERIES_CH32V208) || defined(CH32RV_PART_CH32V203RBT6)
-#define NETWORK_ETHERNET 1
-#define NETWORK_ETHERNET_10M                                                   \
-  1 /* NetworkEthernet10m.cpp: the CH57x-style 10M MAC */
-#endif
+#include "internal/NetworkChip.h"
 
 #if NETWORK_ETHERNET
 

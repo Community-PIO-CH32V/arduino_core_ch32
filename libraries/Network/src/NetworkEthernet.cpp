@@ -1,6 +1,7 @@
-#include "NetworkEthernet.h"
+#include "internal/NetworkChip.h"
 
 #if NETWORK_ETHERNET_GMAC
+#include "NetworkEthernet.h"
 #include "ch32_def.h"
 #define CH32RV_REG32(address) (*(volatile uint32_t *)(address))
 #define CH32RV_ESIG_UNIID1_ADDR 0x1ffff7e8u

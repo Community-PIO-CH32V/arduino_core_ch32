@@ -17,6 +17,8 @@
 #pragma once
 #include <stdint.h>
 
+#include "internal/NetworkChip.h"
+
 #if (defined(CH32RV_SERIES_CH32V307) || defined(CH32RV_SERIES_CH32V317)) &&    \
     defined(CH32RV_RAMSPLIT_RAM_KB) && CH32RV_RAMSPLIT_RAM_KB >= 128
 #define NETWORK_LWIP_LARGE 1
@@ -29,7 +31,7 @@
     defined(NETWORK_HOST_TEST)
 #define NETWORK_LWIP_LARGE 1
 #else
-#error "This community-core Network port supports CH32V407/467 Ethernet."
+#error "This community-core Network port supports CH32V407/467, CH32V208 and CH32V203RB Ethernet."
 #endif
 
 /* No OS: raw API only, called from the task (ch32rv_net_task) and never from an
