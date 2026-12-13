@@ -71,6 +71,8 @@
 #define MAC(off) CH32RV_REG32(0x40028000u + (off))
 #define MACCR MAC(0x00)
 #define MACFFR MAC(0x04)
+#define MACHTHR MAC(0x08)
+#define MACHTLR MAC(0x0C)
 #define MACMIIAR MAC(0x10)
 #define MACMIIDR MAC(0x14)
 #define MACFCR MAC(0x18)
@@ -101,6 +103,7 @@
   (1u << 20)                 /* V307: the 10M PHY's on-chip 50-ohm termination \
                               */
 #define MACFFR_PM 1u         /* promiscuous */
+#define MACFFR_HM (1u << 2)  /* multicast through the hash table */
 #define MACFFR_PAM (1u << 4) /* pass all multicast (mDNS) */
 #define MACFFR_RA (1u << 31) /* receive all */
 #define DMABMR_SR 1u
@@ -384,7 +387,12 @@ bool NetworkEthernet::begin(bool makeDefault) {
   _maccr = MACCR_IPCO;
 #endif
   MACCR = _maccr;      /* speed and duplex once the link is up */
-  MACFFR = MACFFR_PAM; /* our address, broadcast, all multicast */
+  /* Our address, broadcast and all multicast (mDNS, IGMP). PAM alone does not
+   * let multicast through on the CH32V307 (tested): the hash filter with every
+   * bin set does, and is the same filter. */
+  MACHTHR = 0xFFFFFFFFu;
+  MACHTLR = 0xFFFFFFFFu;
+  MACFFR = MACFFR_HM | MACFFR_PAM;
   MACFCR = 0;
   DMAOMR =
       DMAOMR_TSF; /* whole frames to the MAC, which checksum insertion needs;
