@@ -124,6 +124,9 @@
 
 /* The internal PHY (MDIO address 1; the V307's SMI ignores the address). */
 #define PHY_ADDR 1u
+#ifndef PHY_BCR /* ch32v4x7_conf.h brings the SDK's; ch32v30x_conf.h does not */
+#define PHY_BCR 0x00
+#endif
 #define PHY_BSR 0x01
 #define PHY_ANLPAR 0x05
 #define PHY_ANER 0x06
