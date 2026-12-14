@@ -285,19 +285,32 @@ def build_variant(variant, local_build):
     results = [None] * len(ordered_examples)
     pending_output = {}
     next_to_print = 0
+
+    def record(index, ret, output):
+        nonlocal next_to_print
+        results[index] = ret
+        pending_output[index] = output
+        while next_to_print in pending_output:
+            print(pending_output.pop(next_to_print), flush=True)
+            next_to_print += 1
+
+    # Build one sketch alone first: it archives this board's core, so the
+    # parallel builds reuse it instead of each compiling the core again.
+    tasks = [
+        (index, variant, sketch, local_build)
+        for index, sketch in enumerate(ordered_examples)
+    ]
+    warmup = next(
+        (task for task in tasks if not sketch_is_skipped(variant, task[2])), None
+    )
+    if warmup is not None:
+        tasks.remove(warmup)
+        record(*build_sketch_task(warmup))
     with Pool(processes=os.cpu_count()) as pool:
-        pool_args = (
-            (index, variant, sketch, local_build)
-            for index, sketch in enumerate(ordered_examples)
-        )
         for index, ret, output in pool.imap_unordered(
-            build_sketch_task, pool_args, chunksize=1
+            build_sketch_task, tasks, chunksize=1
         ):
-            results[index] = ret
-            pending_output[index] = output
-            while next_to_print in pending_output:
-                print(pending_output.pop(next_to_print), flush=True)
-                next_to_print += 1
+            record(index, ret, output)
 
     # Sum each result column (succeeded, failed, skipped).
     return list(map(sum, zip(*results)))
@@ -324,10 +337,12 @@ def build_miscellaneous_task(task):
     return ret, output
 
 
-def build_miscellaneous(local_build):
+def build_miscellaneous(local_build, shard=1, shards=1):
     result = [0, 0, 0]
     cases = sorted(miscellaneous_builds(),
                    key=lambda case: os.path.basename(case['sketch']).casefold())
+    # Deal the cases round-robin so each CI shard gets a similar mix.
+    cases = cases[shard - 1::shards]
     current_sketch = None
     # Each CLI also compiles in parallel; bound concurrent configurations.
     with Pool(processes=min(4, os.cpu_count() or 1)) as pool:
@@ -347,15 +362,51 @@ def build_miscellaneous(local_build):
             result = list(map(sum, zip(result, ret)))
     return result
 
+
+# Miscellaneous is the longest single target; CI splits it across this many jobs.
+MISCELLANEOUS_SHARDS = 3
+
+
+def ci_matrix():
+    """One CI job per board, plus the Miscellaneous shards."""
+    jobs = [{'name': board[0], 'target': board[0], 'shard': '1/1'}
+            for board in all_boards]
+    jobs.extend(
+        {'name': f'Miscellaneous {i}/{MISCELLANEOUS_SHARDS}',
+         'target': 'Miscellaneous', 'shard': f'{i}/{MISCELLANEOUS_SHARDS}'}
+        for i in range(1, MISCELLANEOUS_SHARDS + 1)
+    )
+    return jobs
+
+
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Compile examples against this checkout.')
+    parser.add_argument('target', nargs='?', default='',
+                        help='an exact board name, a substring of board names '
+                             '(e.g. a family), or Miscellaneous; omit for all boards')
+    parser.add_argument('--shard', default='1/1',
+                        help='build only part I of N of the Miscellaneous cases, as I/N')
+    parser.add_argument('--list', action='store_true',
+                        help='print the CI job matrix as JSON and exit')
+    args = parser.parse_args()
+
+    if args.list:
+        print(json.dumps(ci_matrix()))
+        sys.exit(0)
+
+    shard, _, shards = args.shard.partition('/')
+    shard, shards = int(shard), int(shards or 1)
+    if not 1 <= shard <= shards:
+        parser.error(f'--shard {args.shard}: expected I/N with 1 <= I <= N')
+
     # Resolve all sketch paths from the repository, even when invoked elsewhere.
     os.chdir(REPO_ROOT)
 
-    # build all variants if input not existed
-    if len(sys.argv) > 1:
-        build_boards = list(filter(lambda x: sys.argv[1] in x[0], all_boards))
-    else:
-        build_boards = all_boards
+    # An exact board name selects only that board (CH32V30x-CH32V307VCT6 must
+    # not also select its -D8 entry); anything else matches as a substring.
+    build_boards = [b for b in all_boards if b[0] == args.target] or \
+        [b for b in all_boards if args.target in b[0]]
 
     all_examples = []
     for library_dir in ('libraries', os.path.join('ci', 'libraries')):
@@ -375,8 +426,8 @@ if __name__ == '__main__':
     total_result = [0, 0, 0]
     with local_core_build() as local_build:
         print(f'Building against local core: {REPO_ROOT}', flush=True)
-        if len(sys.argv) > 1 and sys.argv[1] == 'Miscellaneous':
-            total_result = build_miscellaneous(local_build)
+        if args.target == 'Miscellaneous':
+            total_result = build_miscellaneous(local_build, shard, shards)
         for b in build_boards:
             ret = build_variant(b, local_build)
             total_result = list(map(lambda x, y: x + y, total_result, ret))
