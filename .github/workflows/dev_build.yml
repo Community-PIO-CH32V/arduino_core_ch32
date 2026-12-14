@@ -1,0 +1,204 @@
+name: dev build
+
+# Publishes every pull request merged into main as a beta core in the Arduino
+# Boards Manager, so the features merged since the last release can be tried
+# before releasing. One build per merge, however many commits the PR had;
+# direct pushes to main are not published.
+#
+# Version: YYMMDD-dev-build.PR.N, where YYMMDD is the merge commit's date (UTC)
+# and N is the pull request number. "PR.N" rather than "PR-N" because the dot
+# makes N compare as a number, so same-day builds sort PR.99 < PR.214.
+# PRs are numbered when opened, not merged: if two PRs are merged on the same day
+# out of number order, the IDE shows the higher number as newest until the next
+# day's merge. The index still prunes in true merge order.
+#
+# The zip goes to the rolling "dev-builds" pre-release of this repo. The index is
+# package_ch32-community_dev_index.json on the temp-dev branch of
+# ch32-community/board_manager_files (package "ch32-community-beta"); it keeps
+# the newest KEEP_BUILDS dev builds (the last KEEP_BUILDS merges), and older
+# zips are deleted.
+#
+# pull_request_target (not pull_request) so merges from forks also get the
+# secret. That is safe here: only the merge commit already on main is checked
+# out and built, never unmerged PR code.
+#
+# Needs the repository secret BOARD_MANAGER_FILES_TOKEN: a fine-grained token
+# with "Contents: Read and write" on ch32-community/board_manager_files.
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:  # rebuild the top of main by hand
+
+concurrency:
+  group: dev-build
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: dev-builds
+  INDEX_REPO: ch32-community/board_manager_files
+  INDEX_BRANCH: temp-dev
+  INDEX_FILE: package_ch32-community_dev_index.json
+  KEEP_BUILDS: 10
+
+jobs:
+  publish:
+    # Merged PRs only (closed-without-merge is skipped). Manual runs only from main.
+    if: >-
+      github.event.pull_request.merged == true ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Runs first so nothing is built or uploaded when the token is the problem.
+      - name: Check the board manager token
+        env:
+          TOKEN: ${{ secrets.BOARD_MANAGER_FILES_TOKEN }}
+        run: |
+          FIX="Create a new fine-grained token (owner ch32-community, repository $INDEX_REPO, Contents: Read and write) and save it as the BOARD_MANAGER_FILES_TOKEN secret: https://github.com/${{ github.repository }}/settings/secrets/actions"
+          if [ -z "$TOKEN" ]; then
+            echo "::error title=BOARD_MANAGER_FILES_TOKEN is not set::The secret is missing. $FIX"
+            exit 1
+          fi
+
+          # 401 means GitHub does not accept the token at all: expired, revoked or mistyped.
+          STATUS=$(curl -s -o /dev/null -D headers.txt -w '%{http_code}' \
+                     -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$INDEX_REPO")
+          if [ "$STATUS" = 401 ]; then
+            echo "::error title=BOARD_MANAGER_FILES_TOKEN is invalid or has expired::GitHub rejected the token (HTTP 401). $FIX"
+            exit 1
+          elif [ "$STATUS" != 200 ]; then
+            echo "::error title=BOARD_MANAGER_FILES_TOKEN check failed::GitHub answered HTTP $STATUS for $INDEX_REPO. $FIX"
+            exit 1
+          fi
+
+          # The index repo is public, so reading proves nothing. A dry-run push needs
+          # write access but changes nothing on the remote.
+          git init -q token-check
+          git -C token-check -c user.name=ci -c user.email=ci@localhost commit -q --allow-empty -m check
+          if ! GIT_TERMINAL_PROMPT=0 git -C token-check push --dry-run -q \
+                 "https://x-access-token:$TOKEN@github.com/$INDEX_REPO.git" HEAD:refs/heads/token-check; then
+            echo "::error title=BOARD_MANAGER_FILES_TOKEN cannot write to $INDEX_REPO::The token is valid but cannot push. Check it includes $INDEX_REPO with Contents: Read and write, and that the organization approved it (https://github.com/organizations/ch32-community/settings/personal-access-token-requests). $FIX"
+            exit 1
+          fi
+          rm -rf token-check
+
+          # GitHub reports the token's expiry date; warn a month ahead.
+          EXPIRES=$(grep -i '^github-authentication-token-expiration:' headers.txt | cut -d' ' -f2- | tr -d '\r')
+          if [ -n "$EXPIRES" ]; then
+            DAYS=$(( ($(date -d "$EXPIRES" +%s) - $(date +%s)) / 86400 ))
+            echo "Token expires $EXPIRES ($DAYS days)"
+            if [ "$DAYS" -le 30 ]; then
+              echo "::warning title=BOARD_MANAGER_FILES_TOKEN expires in $DAYS days::It expires $EXPIRES; dev builds stop then. $FIX"
+            fi
+          else
+            echo "Token has no expiry date"
+          fi
+          rm -f headers.txt
+
+      - name: Checkout the core (with submodules)
+        uses: actions/checkout@v7
+        with:
+          # The commit the merge put on main (merge, squash or rebase), not the PR head.
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          persist-credentials: false
+          path: project
+          submodules: recursive
+
+      - name: Work out the version
+        id: version
+        working-directory: project
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          COMMIT=$(git rev-parse HEAD)
+          if [ -z "$PR" ]; then
+            # Manual run: use the merged PR that put this commit on main.
+            PR=$(gh api "repos/${{ github.repository }}/commits/$COMMIT/pulls" \
+                   --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].number // empty')
+            [ -n "$PR" ] || { echo "::error::$COMMIT did not come from a merged pull request"; exit 1; }
+          fi
+          DATE=$(TZ=UTC git log -1 --format=%cd --date=format-local:%y%m%d)
+          VERSION="$DATE-dev-build.PR.$PR"
+          ZIP="ch32-community-arduino-core-$VERSION.zip"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sha=$COMMIT" >> "$GITHUB_OUTPUT"
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION"
+          # Shown in the IDE's platform properties and in build logs
+          sed -i "s/^version=.*/version=$VERSION/" platform.txt
+          git -c user.name=ci -c user.email=ci@localhost commit -qam "Set version $VERSION"
+
+      - name: Package the core including submodules
+        uses: qmonnet/git-archive-all-action@v1
+        with:
+          output-files: ${{ steps.version.outputs.zip }}
+          base-repo: project
+
+      - name: Upload the zip to the dev-builds pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ZIP: ${{ steps.version.outputs.zip }}
+        run: |
+          # Created with GITHUB_TOKEN, so this does not trigger the release workflow.
+          if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --prerelease --target main \
+              --title "Dev builds (top of main)" \
+              --notes "Automatic builds of main for the beta Boards Manager index. Not a release; files here are replaced and deleted automatically."
+          fi
+          gh release upload "$RELEASE_TAG" "$ZIP" --clobber
+
+      - name: Checkout the board manager index
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.INDEX_REPO }}
+          ref: ${{ env.INDEX_BRANCH }}
+          token: ${{ secrets.BOARD_MANAGER_FILES_TOKEN }}
+          path: index
+
+      - name: Add the build to the index and push it
+        id: index
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ZIP: ${{ steps.version.outputs.zip }}
+          COMMIT: ${{ steps.version.outputs.sha }}
+          PR: ${{ steps.version.outputs.pr }}
+        run: |
+          SOURCE="PR #$PR, ${COMMIT::7}"
+          SHA=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          URL="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$ZIP"
+          cd index
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch -q origin "$INDEX_BRANCH" && git reset -q --hard "origin/$INDEX_BRANCH"
+            python3 ../project/tools/update_dev_index.py \
+              --index "$INDEX_FILE" --version "$VERSION" --archive "../$ZIP" --url "$URL" --sha256 "$SHA" \
+              --platform-txt ../project/platform.txt --boards-txt ../project/boards.txt \
+              --keep "$KEEP_BUILDS" > ../removed.txt
+            git commit -qam "Dev build $VERSION ($SOURCE)" || { echo "Index already up to date"; break; }
+            git push -q origin "HEAD:$INDEX_BRANCH" && break
+            [ "$attempt" = 3 ] && { echo "::error::Could not push the index"; exit 1; }
+            sleep 5
+          done
+          {
+            echo "### Dev build \`$VERSION\`"
+            echo "Source: $SOURCE"
+            echo "Zip: $URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete zips of builds dropped from the index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          while read -r asset; do
+            [ -n "$asset" ] || continue
+            echo "Deleting $asset"
+            gh release delete-asset "$RELEASE_TAG" "$asset" --yes || echo "::warning::Could not delete $asset"
+          done < removed.txt

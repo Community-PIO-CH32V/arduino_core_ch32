@@ -48,6 +48,16 @@ The original core was published by WCH ([openwch/arduino_core_ch32](https://gith
 
 Linux and macOS need a one-time extra step. See [Platform setup](#-platform-setup).
 
+### Beta: latest `main`
+
+To try changes before they're released, add this URL as well:
+
+```
+https://raw.githubusercontent.com/ch32-community/board_manager_files/refs/heads/temp-dev/package_ch32-community_dev_index.json
+```
+
+Then install **CH32 Community Core (BETA)** from the Boards Manager. It installs alongside the regular core. A new build is published automatically each time a pull request is merged into `main`, versioned `YYMMDD-dev-build.PR.N` (for example `261215-dev-build.PR.214` is the build from merging pull request #214). The builds from the last 10 merges stay available, so you can go back if one breaks something. These builds aren't tested on hardware, so use the regular core for anything important.
+
 **Adafruit Jaywalk (CH32V203G6)** uses the 96 MHz internal clock and USB device
 peripheral. Select **Adafruit Jaywalk**, double-click RESET to mount **DAPBOOT**,
 then select that drive and upload with **TinyUF2 (USB drive)**. This leaves
