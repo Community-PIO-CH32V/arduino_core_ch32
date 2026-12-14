@@ -1360,6 +1360,13 @@ CH32V4x7_BOARDS.menu.clock.200MHz.build.f_cpu=200000000
 CH32V4x7_BOARDS.menu.clock.200MHz.build.flags.clock=-DF_CPU=200000000 -DHSE_VALUE=25000000
 
 
+# Compatibility mode
+CH32V4x7_BOARDS.menu.compatibility.disabled=Disabled (default)
+CH32V4x7_BOARDS.menu.compatibility.disabled.build.flags.compatibility=
+CH32V4x7_BOARDS.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V4x7_BOARDS.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # Upload menu
 CH32V4x7_BOARDS.menu.upload_method.uf2=TinyUF2 (USB drive)
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.tool=uf2
@@ -1439,6 +1446,13 @@ adafruit_jaywalk.menu.dbg.enable_log=Core logs Enabled
 adafruit_jaywalk.menu.dbg.enable_log.build.flags.debug=
 adafruit_jaywalk.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 adafruit_jaywalk.menu.dbg.enable_all.build.flags.debug=-g
+
+
+# Compatibility mode
+adafruit_jaywalk.menu.compatibility.disabled=Disabled (default)
+adafruit_jaywalk.menu.compatibility.disabled.build.flags.compatibility=
+adafruit_jaywalk.menu.compatibility.enabled=Enabled (may use more program space)
+adafruit_jaywalk.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
 
 
 adafruit_jaywalk.menu.upload_method.uf2=TinyUF2 (USB drive)

@@ -128,6 +128,7 @@ build.flags.fp=
 build.flags.clock=
 build.flags.optimize=
 build.flags.debug=
+# Set by Tools > Hardware compatibility. -DENSURE_COMPATIBILITY makes hardware libraries use the WCH SPL instead of direct register access; see README.md.
 build.flags.compatibility=
 build.flags.ldspecs=
 build.flash_offset=0

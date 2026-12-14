@@ -450,7 +450,7 @@ def jaywalk_board():
            f'{menu}.build.flash_offset=0x6000', f'{menu}.upload.maximum_size={200 * 1024}',
            f'{menu}.build.uf2_family=0x699b62ec', f'{menu}.build.preferred_out_format=uf2',
            f'{menu}.recipe.objcopy.uf2.pattern={{tools.uf2.convert.pattern}}']
-    return [base, opt(name, {}), dbg(name, {}), uf2, upload(name, {})]
+    return [base, opt(name, {}), dbg(name, {}), compatibility(name, {}), uf2, upload(name, {})]
 
 
 def uf2_boards(name, s):
@@ -499,6 +499,7 @@ def uf2_boards(name, s):
             f'{menu}.{mhz}MHz={mhz} MHz ({note})',
             f'{menu}.{mhz}MHz.build.f_cpu={mhz}000000',
             f'{menu}.{mhz}MHz.build.flags.clock={clock_flags(mhz)}')])
+    blocks.append(compatibility(name, s))
     menu = f'{name}.menu.upload_method.uf2'
     blocks.append(['# Upload menu',
                    f'{menu}=TinyUF2 (USB drive)',
