@@ -8,7 +8,7 @@ import shlex
 import subprocess
 import sys
 
-from generate_membrowse_targets import CONFIG_PATH, ROOT, generate_targets
+from generate_membrowse_targets import CORE_INSTALL_CMD, CONFIG_PATH, ROOT, generate_targets
 
 
 def run(command: list[str] | str, *, shell: bool = False) -> int:
@@ -38,14 +38,7 @@ def main() -> int:
         return 1
 
     print("Replacing the installed core with this checkout...")
-    install_core = (
-        'CORE_DIR="$(arduino-cli config get directories.data)/packages/'
-        'ch32-community/hardware/ch32v" && '
-        'rm -rf "$CORE_DIR"/* && '
-        'mkdir -p "$CORE_DIR/0.0.0" && '
-        'rsync -a --exclude=.git --exclude=build ./ "$CORE_DIR/0.0.0/"'
-    )
-    if run(install_core, shell=True) != 0:
+    if run(CORE_INSTALL_CMD, shell=True) != 0:
         return 1
 
     print("Installing MemBrowse CLI...")
@@ -68,27 +61,24 @@ def main() -> int:
             target["ld"],
             "--map-file",
             target["map_file"],
+            # Fork PRs have no repository secrets. In GitHub mode, MemBrowse
+            # supports tokenless uploads for projects marked as open source.
+            "--upload",
+            "--github",
+            "--target-name",
+            target["target_name"],
         ]
 
         if api_key:
-            report_command.extend(
-                [
-                    "--upload",
-                    "--github",
-                    "--target-name",
-                    target["target_name"],
-                    "--api-key",
-                    api_key,
-                ]
-            )
-            api_url = os.environ.get("MEMBROWSE_API_URL", "").strip()
-            if api_url:
-                report_command.extend(["--api-url", api_url])
+            report_command.extend(["--api-key", api_key])
+        api_url = os.environ.get("MEMBROWSE_API_URL", "").strip()
+        if api_url:
+            report_command.extend(["--api-url", api_url])
 
         for definition in shlex.split(target["linker_vars"]):
             report_command.extend(["--def", definition])
 
-        action = "uploading report" if api_key else "analyzing locally (no API key available)"
+        action = "uploading report" if api_key else "uploading report (tokenless)"
         print(f"[{index}/{len(targets)}] {target['target_name']}: {action}")
         if run(report_command) != 0:
             failures.append((target["target_name"], "MemBrowse analysis/upload failed"))
@@ -99,8 +89,7 @@ def main() -> int:
             print(f"- {target_name}: {reason}", file=sys.stderr)
         return 1
 
-    result = "built and uploaded" if api_key else "built and analyzed locally"
-    print(f"\nSuccessfully {result} {len(targets)} targets for {args.mcu}.")
+    print(f"\nSuccessfully built and uploaded {len(targets)} targets for {args.mcu}.")
     return 0
 
 

@@ -1,5 +1,5 @@
 {
-  "setup_cmd": "curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sudo BINDIR=/usr/local/bin sh && arduino-cli core install ch32-community:ch32v --additional-urls https://github.com/ch32-community/board_manager_files/raw/main/package_ch32v_index.json",
+  "setup_cmd": "curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sudo BINDIR=/usr/local/bin sh && arduino-cli core install ch32-community:ch32v --additional-urls https://github.com/ch32-community/board_manager_files/raw/main/package_ch32-community_index.json",
   "examples": [
     "libraries/EEPROM/examples/eeprom_counter",
     "libraries/EEPROM/examples/eeprom_crc",
@@ -59,20 +59,61 @@
       "skip_keys": ["CH32V10x"]
     },
     {
-      "name": "ch32v20x",
-      "fqbn": "ch32-community:ch32v:CH32V20x_EVT:dbg=enable_sym",
-      "build_dir": "build/CH32V20x",
+      "name": "ch32v20x-v203c8",
+      "fqbn": "ch32-community:ch32v:CH32V20x_EVT:pnum=CH32V203C8,dbg=enable_sym",
+      "build_dir": "build/CH32V20x_V203C8",
       "ld": "system/CH32V20x/SRC/Ld/Link.ld",
-      "linker_vars": "__FLASH_SIZE=131072 __RAM_SIZE=65536",
-      "skip_keys": ["CH32V20x"]
+      "linker_vars": "__FLASH_SIZE=65536 __RAM_SIZE=20480",
+      "skip_keys": ["CH32V20x", "CH32V20x-CH32V203C8"]
     },
     {
-      "name": "ch32v30x",
-      "fqbn": "ch32-community:ch32v:CH32V30x_EVT:dbg=enable_sym",
-      "build_dir": "build/CH32V30x",
+      "name": "ch32v20x-v203rb",
+      "fqbn": "ch32-community:ch32v:CH32V20x_EVT:pnum=CH32V203RB,dbg=enable_sym",
+      "build_dir": "build/CH32V20x_V203RB",
+      "ld": "system/CH32V20x/SRC/Ld/Link.ld",
+      "linker_vars": "__FLASH_SIZE=131072 __RAM_SIZE=65536",
+      "skip_keys": ["CH32V20x", "CH32V20x-CH32V203RB"]
+    },
+    {
+      "name": "ch32v20x-v208wb",
+      "fqbn": "ch32-community:ch32v:CH32V20x_EVT:pnum=CH32V208WB,dbg=enable_sym",
+      "build_dir": "build/CH32V20x_V208WB",
+      "ld": "system/CH32V20x/SRC/Ld/Link.ld",
+      "linker_vars": "__FLASH_SIZE=131072 __RAM_SIZE=65536",
+      "skip_keys": ["CH32V20x", "CH32V20x-CH32V208WB"]
+    },
+    {
+      "name": "ch32v30x-v307vct6",
+      "fqbn": "ch32-community:ch32v:CH32V30x_EVT:pnum=CH32V307VCT6,dbg=enable_sym",
+      "build_dir": "build/CH32V30x_V307VCT6",
       "ld": "system/CH32V30x/SRC/Ld/Link.ld",
       "linker_vars": "__FLASH_SIZE=262144 __RAM_SIZE=65536",
-      "skip_keys": ["CH32V30x"]
+      "skip_keys": ["CH32V30x", "CH32V30x-CH32V307VCT6"]
+    },
+    {
+      "name": "ch32v30x-v307vct6-d8",
+      "fqbn": "ch32-community:ch32v:CH32V30x_EVT:pnum=CH32V307VCT6,dbg=enable_sym",
+      "build_properties": {"build.chip": "CH32V30x"},
+      "build_dir": "build/CH32V30x_V307VCT6_D8",
+      "ld": "system/CH32V30x/SRC/Ld/Link.ld",
+      "linker_vars": "__FLASH_SIZE=262144 __RAM_SIZE=65536",
+      "skip_keys": ["CH32V30x", "CH32V30x-CH32V307VCT6-D8"]
+    },
+    {
+      "name": "ch32v4x7-metro-v407",
+      "fqbn": "ch32-community:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH32V407",
+      "build_dir": "build/CH32V4x7_Metro_V407",
+      "ld": "system/CH32V4x7/SRC/Ld/Link.ld",
+      "linker_vars": "__FLASH_SIZE=491520 __RAM_SIZE=203776 __FLASH_ORIGIN=0x8000",
+      "skip_keys": ["CH32V4x7", "CH32V4x7-ADAFRUIT_METRO_CH32V407"]
+    },
+    {
+      "name": "ch32v4x7-metro-v467",
+      "fqbn": "ch32-community:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH32V467",
+      "build_dir": "build/CH32V4x7_Metro_V467",
+      "ld": "system/CH32V4x7/SRC/Ld/Link.ld",
+      "linker_vars": "__FLASH_SIZE=491520 __RAM_SIZE=203776 __FLASH_ORIGIN=0x8000",
+      "skip_keys": ["CH32V4x7", "CH32V4x7-ADAFRUIT_METRO_CH32V467"]
     },
     {
       "name": "ch32x035",

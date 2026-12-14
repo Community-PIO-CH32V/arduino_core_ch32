@@ -36,6 +36,14 @@
 
 /* Private Variables */
 timerObj_t *HardwareTimer_Handle[TIMER_NUM] = {NULL};
+void (*HardwareTimer::_deleteCallback)(HardwareTimer *timer) = nullptr;
+
+void HardwareTimer::deleteInstance(HardwareTimer *timer)
+{
+  if (timer != nullptr && _deleteCallback != nullptr) {
+    _deleteCallback(timer);
+  }
+}
 
 /**
   * @brief  HardwareTimer constructor: make uninitialized timer
@@ -86,7 +94,7 @@ HardwareTimer::HardwareTimer(TIM_TypeDef *instance)
   NVIC_EnableIRQ(TIM4_IRQn);
 #endif
 
-#ifdef CH32V30x
+#if defined(CH32V30x) || defined(CH32V4x7)
 
 #ifdef TIM5_BASE
   NVIC_EnableIRQ(TIM5_IRQn);
@@ -137,6 +145,10 @@ void HardwareTimer::setup(TIM_TypeDef *instance)
   if (_timerObj.handle.Instance) {
     Error_Handler();
   }
+
+  // Only initialized timers need deletion. Keeping this reference in setup
+  // lets the linker discard delete/free when no timer is ever constructed.
+  _deleteCallback = [](HardwareTimer *timer) { delete timer; };
 
   HardwareTimer_Handle[index] = &_timerObj;
 
@@ -201,8 +213,8 @@ void HardwareTimer::pause()
 void HardwareTimer::pauseChannel(uint32_t channel)
 {
   int timAssociatedInputChannel;
-  int LLChannel = getLLChannel(channel);
-  if (LLChannel == -1) {
+  int Channel = getChannel(channel);
+  if (Channel == -1) {
     Error_Handler();
   }
 
@@ -213,7 +225,14 @@ void HardwareTimer::pauseChannel(uint32_t channel)
 
   // Disable channel and corresponding interrupt
   TIM_ITConfig(_timerObj.handle.Instance, interrupt, DISABLE);
-  TIM_CCxCmd(_timerObj.handle.Instance,LLChannel,TIM_CCx_Disable);
+  if (isComplementaryChannel[channel - 1]) 
+  {
+    TIM_CCxNCmd(_timerObj.handle.Instance,Channel,TIM_CCxN_Disable);
+  } 
+  else
+  {
+    TIM_CCxCmd(_timerObj.handle.Instance,Channel,TIM_CCx_Disable);
+  }
 
 #if defined(TIM_CHANNEL_STATE_SET)
   /* Starting from G4, new Channel state implementation prevents to restart a channel,
@@ -1338,6 +1357,9 @@ TIM_HandleTypeDef *HardwareTimer::getHandle()
   * @param  htim: HAL timer handle
   * @retval None
   */
+// Inline std::function::operator() so the callback check below also removes
+// its empty-call error path, which otherwise pulls in newlib stdio RAM.
+__attribute__((flatten))
 void HardwareTimer::updateCallback(TIM_HandleTypeDef *htim)
 {
 
@@ -1363,6 +1385,9 @@ void HardwareTimer::updateCallback(TIM_HandleTypeDef *htim)
   * @param  htim: HAL timer handle
   * @retval None
   */
+// Inline std::function::operator() so the callback check below also removes
+// its empty-call error path, which otherwise pulls in newlib stdio RAM.
+__attribute__((flatten))
 void HardwareTimer::captureCompareCallback(TIM_HandleTypeDef *htim)
 {
   if (!htim) {
