@@ -1647,6 +1647,7 @@ void HardwareTimer::timerHandleDeinit()
     TIM_DeInit(_timerObj.handle.Instance);
 }
 
+#ifndef ENSURE_COMPATIBILITY  // Direct-register helpers; compatibility builds use the SPL instead
 /**
   * @brief  Configure input selection, filter and polarity for one capture channel
   * @param  TIMx: Timer peripheral to configure.
@@ -1704,6 +1705,7 @@ void HardwareTimer::TIM_SetICPrescaler(TIM_TypeDef *TIMx, uint16_t TIM_ICPSC, ui
 
   *reg = (uint16_t)((*reg & ~mask) | ((TIM_ICPSC & TIM_ICPSC_BM) << shift));
 }
+#endif /* !ENSURE_COMPATIBILITY */
 
 
 /******************************************************************************/
