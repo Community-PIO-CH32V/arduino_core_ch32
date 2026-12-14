@@ -131,7 +131,8 @@ env.Append(
         ("ARDUINO_ARCH_CH32"),
         ("VARIANT_H", env.StringifyMacro(variant_h)),
         chip_series,
-        "NDEBUG"
+        "NDEBUG",
+        ("F_CPU", "$BOARD_F_CPU")
     ],
 
     # LIBS is handled in _LIBFLAGS below
