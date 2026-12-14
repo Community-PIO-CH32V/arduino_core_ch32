@@ -27,6 +27,7 @@
 
 #include "Arduino.h"
 #include "HardwareTimer.h"
+#include <utility>
 
 #if defined(TIM_MODULE_ENABLED) && !defined(TIM_MODULE_ONLY)
 
@@ -379,25 +380,35 @@ int HardwareTimer::getLLChannel(uint32_t channel)
   */
 int HardwareTimer::getIT(uint32_t channel)
 {
-  uint32_t return_value;
+  #ifndef ENSURE_COMPATIBILITY
+    uint32_t return_value;
 
-  switch (channel) {
-    case 1:
-      return_value = TIM_IT_CC1;
-      break;
-    case 2:
-      return_value = TIM_IT_CC2;
-      break;
-    case 3:
-      return_value = TIM_IT_CC3;
-      break;
-    case 4:
-      return_value = TIM_IT_CC4;
-      break;
-    default:
-      return_value = -1;
-  }
-  return return_value;
+    switch (channel) {
+      case 1:
+        return_value = TIM_IT_CC1;
+        break;
+      case 2:
+        return_value = TIM_IT_CC2;
+        break;
+      case 3:
+        return_value = TIM_IT_CC3;
+        break;
+      case 4:
+        return_value = TIM_IT_CC4;
+        break;
+      default:
+        return_value = -1;
+    }
+    return return_value;
+  #else
+    static_assert(TIM_IT_CC2 == (TIM_IT_CC1 << 1U) &&
+                  TIM_IT_CC3 == (TIM_IT_CC2 << 1U) &&
+                  TIM_IT_CC4 == (TIM_IT_CC3 << 1U),
+                  "Capture interrupt bits changed; define ENSURE_COMPATIBILITY");
+    if(channel < 1 || channel > TIMER_CHANNELS)
+      return -1;
+    return TIM_IT_CC1 << (channel - 1U);
+  #endif
 }
 
 /**
@@ -408,24 +419,33 @@ int HardwareTimer::getIT(uint32_t channel)
   */
 int HardwareTimer::getAssociatedChannel(uint32_t channel)
 {
-  int timAssociatedInputChannel = -1;
-  switch (channel) {
-    case 1:
-      timAssociatedInputChannel = 2;
-      break;
-    case 2:
-      timAssociatedInputChannel = 1;
-      break;
-    case 3:
-      timAssociatedInputChannel = 4;
-      break;
-    case 4:
-      timAssociatedInputChannel = 3;
-      break;
-    default:
-      break;
-  }
-  return timAssociatedInputChannel;
+  #if ENSURE_COMPATIBILITY
+    int timAssociatedInputChannel = -1;
+    switch (channel) {
+      case 1:
+        timAssociatedInputChannel = 2;
+        break;
+      case 2:
+        timAssociatedInputChannel = 1;
+        break;
+      case 3:
+        timAssociatedInputChannel = 4;
+        break;
+      case 4:
+        timAssociatedInputChannel = 3;
+        break;
+      default:
+        break;
+    }
+    return timAssociatedInputChannel;
+  #else
+    if(channel < 1 || channel > TIMER_CHANNELS)
+      return -1;
+
+    // Toggle the low bit of the zero-based index to exchange paired channels.
+    const uint32_t pairedChannelBit = 1U;
+    return ((channel - 1U) ^ pairedChannelBit) + 1U;
+  #endif
 }
 
 /**
@@ -545,11 +565,17 @@ void HardwareTimer::resumeChannel(uint32_t channel)
 
 /**
   * @brief  Configure comparison output channels
-  * @param   timerX, TIM_OCInitTypeDef,  Arduino channel [1..4] 
+  * @param  tim: Timer peripheral to configure.
+  * @param  sConfig: Output compare configuration.
+  * @param  Channel: TIM_Channel_1 through TIM_Channel_4.
   * @retval None
   */
 void HardwareTimer::TIM_OC_ConfigChannel_Static(TIM_TypeDef *tim, TIM_OCInitTypeDef *sConfig, uint32_t Channel)
 {
+  if(tim == nullptr || sConfig == nullptr || Channel > TIM_Channel_4 || (Channel & 0x03U))
+    return;
+
+  #ifdef ENSURE_COMPATIBILITY
     switch (Channel){
     case TIM_Channel_1:{
       /* Configure the TIM Channel 1 in Output Compare */
@@ -574,6 +600,9 @@ void HardwareTimer::TIM_OC_ConfigChannel_Static(TIM_TypeDef *tim, TIM_OCInitType
     default:
       break;
     }
+  #else
+    TIM_OC_Init(tim, sConfig, Channel);
+  #endif
 }
 
 /**
@@ -681,7 +710,7 @@ uint32_t HardwareTimer::getOverflow(TimerFormat_t format)
   uint32_t return_value;
   switch (format) {
     case MICROSEC_FORMAT:
-      return_value = (uint32_t)(((ARR_RegisterValue + 1) * Prescalerfactor * 1000000.0) / getTimerClkFreq());
+      return_value = ticksToMicroseconds(ARR_RegisterValue + 1, Prescalerfactor);
       break;
     case HERTZ_FORMAT:
       return_value = (uint32_t)(getTimerClkFreq() / ((ARR_RegisterValue + 1) * Prescalerfactor));
@@ -692,6 +721,20 @@ uint32_t HardwareTimer::getOverflow(TimerFormat_t format)
       break;
   }
   return return_value;
+}
+
+/**
+  * @brief  Convert prescaled ticks to whole microseconds without floating point.
+  * @param  ticks: Timer ticks to convert.
+  * @param  prescaler: Timer prescaler factor (register value plus one).
+  * @retval Whole microseconds, truncated as in the public timer getters.
+  */
+uint32_t HardwareTimer::ticksToMicroseconds(uint32_t ticks, uint32_t prescaler)
+{
+  const uint32_t microsecondsPerSecond = 1000000U;
+  const uint32_t timerCycles = ticks * prescaler;
+  // Widen only the scaling step, preserving the getters' timer-cycle arithmetic.
+  return (static_cast<uint64_t>(timerCycles) * microsecondsPerSecond) / getTimerClkFreq();
 }
 
 /**
@@ -760,7 +803,7 @@ uint32_t HardwareTimer::getCount(TimerFormat_t format)
   uint32_t return_value;
   switch (format) {
     case MICROSEC_FORMAT:
-      return_value = (uint32_t)((CNT_RegisterValue * Prescalerfactor * 1000000.0) / getTimerClkFreq());
+      return_value = ticksToMicroseconds(CNT_RegisterValue, Prescalerfactor);
       break;
     case HERTZ_FORMAT:
       return_value = (uint32_t)(getTimerClkFreq() / (CNT_RegisterValue  * Prescalerfactor));
@@ -1131,7 +1174,7 @@ uint32_t HardwareTimer::getCaptureCompare(uint32_t channel,  TimerCompareFormat_
 
   switch (format) {
     case MICROSEC_COMPARE_FORMAT:
-      return_value = (uint32_t)((CCR_RegisterValue * Prescalerfactor * 1000000.0) / getTimerClkFreq());
+      return_value = ticksToMicroseconds(CCR_RegisterValue, Prescalerfactor);
       break;
     case HERTZ_COMPARE_FORMAT:
       return_value = (uint32_t)(getTimerClkFreq() / (CCR_RegisterValue  * Prescalerfactor));
@@ -1176,7 +1219,7 @@ uint32_t HardwareTimer::getCaptureCompare(uint32_t channel,  TimerCompareFormat_
   */
 void HardwareTimer::setPWM(uint32_t channel, uint32_t pin, uint32_t frequency, uint32_t dutycycle, callback_function_t PeriodCallback, callback_function_t CompareCallback)
 {
-  setPWM(channel, digitalPinToPinName(pin), frequency, dutycycle, PeriodCallback, CompareCallback);
+  setPWM(channel, digitalPinToPinName(pin), frequency, dutycycle, std::move(PeriodCallback), std::move(CompareCallback));
 }
 
 /**
@@ -1195,10 +1238,10 @@ void HardwareTimer::setPWM(uint32_t channel, PinName pin, uint32_t frequency, ui
   setOverflow(frequency, HERTZ_FORMAT);
   setCaptureCompare(channel, dutycycle, PERCENT_COMPARE_FORMAT);
   if (PeriodCallback) {
-    attachInterrupt(PeriodCallback);
+    attachInterrupt(std::move(PeriodCallback));
   }
   if (CompareCallback) {
-    attachInterrupt(channel, CompareCallback);
+    attachInterrupt(channel, std::move(CompareCallback));
   }
   resume();
 }
@@ -1648,6 +1691,81 @@ void HardwareTimer::timerHandleDeinit()
 }
 
 #ifndef ENSURE_COMPATIBILITY  // Direct-register helpers; compatibility builds use the SPL instead
+/**
+  * @brief  Initialize output compare for one timer channel.
+  * @param  TIMx: Timer peripheral to configure.
+  * @param  sConfig: Output compare configuration
+  * @param  Channel: TIM_Channel_1 through TIM_Channel_4, not Arduino channel numbers.
+  * @note   Disables the selected output while configuring it.
+  */
+void HardwareTimer::TIM_OC_Init(TIM_TypeDef *TIMx, const TIM_OCInitTypeDef *sConfig, uint32_t Channel) const
+{
+  if(TIMx == nullptr || sConfig == nullptr || Channel > TIM_Channel_4 || (Channel & 0x03U))
+    return;
+
+  const uint8_t modeShift = (Channel & 0x04U) << 1;
+  const uint8_t idleShift = Channel >> 1;
+  __IO uint16_t *const reg = (Channel <= TIM_Channel_2) ? &TIMx->CHCTLR1 : &TIMx->CHCTLR2;
+  // The compare register width differs between chip families; retain its native type.
+  auto *const compare = (Channel == TIM_Channel_1) ? &TIMx->CH1CVR :
+                       (Channel == TIM_Channel_2) ? &TIMx->CH2CVR :
+                       (Channel == TIM_Channel_3) ? &TIMx->CH3CVR : &TIMx->CH4CVR;
+  const bool advanced = (TIMx == TIM1)
+    #if defined(CH32X035)
+      || (TIMx == TIM2)
+    #endif
+    #if defined(CH32V30x)
+      || (TIMx == TIM8)
+      || (TIMx == TIM9)
+      || (TIMx == TIM10)
+    #endif
+    #if defined(CH32V4x7)
+      || (TIMx == TIM8)
+    #endif
+    ;
+
+  TIMx->CCER &= (uint16_t)~(TIM_CC1E << Channel);
+  uint16_t ccer = TIMx->CCER;
+  uint16_t ctlr2 = TIMx->CTLR2;
+  uint16_t mode = *reg;
+  mode = (uint16_t)((mode & ~((TIM_OC1M | TIM_CC1S) << modeShift)) | (sConfig->TIM_OCMode << modeShift));
+  ccer = (uint16_t)((ccer & ~(TIM_CC1P << Channel)) |
+                    ((sConfig->TIM_OCPolarity | sConfig->TIM_OutputState) << Channel));
+
+  if(advanced) {
+    ctlr2 = (uint16_t)((ctlr2 & ~(TIM_OIS1 << idleShift)) | (sConfig->TIM_OCIdleState << idleShift));
+    if(Channel != TIM_Channel_4) {
+      ccer = (uint16_t)((ccer & ~((TIM_CC1NP | TIM_CC1NE) << Channel)) |
+                        ((sConfig->TIM_OCNPolarity | sConfig->TIM_OutputNState) << Channel));
+      ctlr2 = (uint16_t)((ctlr2 & ~(TIM_OIS1N << idleShift)) | (sConfig->TIM_OCNIdleState << idleShift));
+    }
+  }
+  #if defined(CH32VM00X)
+    // TIM2 keeps its complementary output enable and polarity bits in TIM2_DTCR
+    // (shared with BDTR), for channels 1 and 2 only. Same as the SPL TIM_OC1Init/TIM_OC2Init.
+    else if(TIMx == TIM2 && Channel == TIM_Channel_1) {
+      TIM2->TIM2_DTCR = (uint16_t)((TIM2->TIM2_DTCR & 0xFFF2) |
+                                   (sConfig->TIM_OutputNState >> 2) |
+                                   (sConfig->TIM_OCPolarity << 1) |
+                                   sConfig->TIM_OCNPolarity);
+    }
+    else if(TIMx == TIM2 && Channel == TIM_Channel_2) {
+      TIM2->TIM2_DTCR = (uint16_t)((TIM2->TIM2_DTCR & 0xFFCD) |
+                                   (sConfig->TIM_OutputNState >> 1) |
+                                   (sConfig->TIM_OCPolarity << 3) |
+                                   (sConfig->TIM_OCNPolarity << 2));
+    }
+  #endif
+  TIMx->CTLR2 = ctlr2;
+  *reg = mode;
+  #if defined(CH32L10x)
+    *compare = (TIMx == TIM4) ? sConfig->TIM_Pulse : (uint16_t)sConfig->TIM_Pulse;
+  #else
+    *compare = sConfig->TIM_Pulse;
+  #endif
+  TIMx->CCER = ccer;
+}
+
 /**
   * @brief  Configure input selection, filter and polarity for one capture channel
   * @param  TIMx: Timer peripheral to configure.
