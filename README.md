@@ -92,6 +92,26 @@ If your board variant doesn't define `LED_BUILTIN`, substitute a GPIO pin that h
 
 Missing your chip? [Open an issue](https://github.com/ch32-community/arduino_core_ch32/issues/new) or send a pull request. New variants are very welcome.
 
+## ⚙️ Board options
+
+### Hardware compatibility
+
+**Tools > Hardware compatibility** chooses how the `HardwareTimer` library talks to the timer hardware.
+
+| Setting | What it does |
+| :-- | :-- |
+| **Disabled (default)** | Uses smaller, faster code that writes the timer registers directly. It relies on the register layout of the supported CH32 chips. |
+| **Enabled** | Defines `ENSURE_COMPATIBILITY` and uses WCH's standard peripheral library functions (`TIM_ICInit`, `TIM_OCxPreloadConfig`, and so on). Expect a few hundred bytes more flash. |
+
+Leave it on **Disabled** unless you run into one of these:
+
+- Timer features (PWM, input capture, frequency measurement) behave differently than expected, and you want to rule out the direct-register code.
+- You are porting the core to a new chip whose timer registers differ from the supported ones. A build stopping with a `static_assert` error that mentions `ENSURE_COMPATIBILITY` means the direct-register code doesn't match that chip.
+
+Both settings use the same `HardwareTimer` API, so your sketch doesn't change.
+
+With Arduino CLI, add the option to the FQBN, for example `--fqbn ch32-community:ch32v:CH32V20x_EVT:compatibility=enabled`. With other build systems, add `-DENSURE_COMPATIBILITY` to the compiler flags.
+
 ## 🖥️ Platform setup
 
 Uploads go through a **WCH-LinkE** programmer using the OpenOCD and toolchain builds from [MounRiver Studio (MRS)](http://www.mounriver.com/).
