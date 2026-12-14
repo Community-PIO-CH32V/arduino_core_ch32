@@ -24,7 +24,9 @@ from pathlib import Path
 
 # YYMMDD-dev-build.PR.N. "PR.N", not "PR-N": a dot makes N a numeric semver
 # identifier, so PR.99 sorts below PR.214 (as text, "PR-99" sorts above "PR-214").
-DEV_VERSION = re.compile(r'^\d{6}-dev-build\.PR\.\d+$')
+# A manual build of a commit that is not a PR merge adds the commits since the
+# last merged PR: PR.194.2 sorts after PR.194 and before PR.195.
+DEV_VERSION = re.compile(r'^\d{6}-dev-build\.PR\.\d+(\.\d+)?$')
 # The name ends at the first "-<digit>": riscv-gcc-15.0.0 -> (riscv-gcc, 15.0.0)
 PINNED_TOOL = re.compile(r'\{runtime\.tools\.([A-Za-z0-9_.-]+?)-(\d[^{}]*)\.path\}')
 
@@ -56,7 +58,7 @@ def is_dev_build(version):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--index', type=Path, required=True, help='package index JSON to update in place')
-    parser.add_argument('--version', required=True, help='e.g. 261215-dev-build.PR.214')
+    parser.add_argument('--version', required=True, help='e.g. 261215-dev-build.PR.214 or 261215-dev-build.PR.214.2')
     parser.add_argument('--archive', type=Path, required=True, help='the built core zip')
     parser.add_argument('--url', required=True, help='download URL of the zip')
     parser.add_argument('--sha256', required=True)
@@ -66,7 +68,7 @@ def main():
     args = parser.parse_args()
 
     if not is_dev_build(args.version):
-        sys.exit(f'{args.version!r} is not a dev build version (YYMMDD-dev-build.PR.N)')
+        sys.exit(f'{args.version!r} is not a dev build version (YYMMDD-dev-build.PR.N or YYMMDD-dev-build.PR.N.M)')
 
     index = json.loads(args.index.read_text(encoding='utf-8'))
     if len(index['packages']) != 1:
