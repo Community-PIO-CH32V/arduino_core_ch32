@@ -10,6 +10,7 @@ menu.virtio=Virtual serial support
 
 menu.opt=Optimize
 menu.dbg=Debug symbols and core logs
+menu.compatibility=Hardware compatibility
 menu.rtlib=C Runtime Library
 menu.upload_method=Upload method
 
@@ -189,6 +190,13 @@ CH32V00x_EVT.menu.dbg.enable_log=Core logs Enabled
 CH32V00x_EVT.menu.dbg.enable_log.build.flags.debug=
 CH32V00x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32V00x_EVT.menu.dbg.enable_all.build.flags.debug=-g
+
+
+# Compatibility mode
+CH32V00x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32V00x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32V00x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V00x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
 
 
 # C Runtime Library
@@ -465,6 +473,13 @@ CH32VM00X_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32VM00X_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32VM00X_EVT.menu.compatibility.disabled=Disabled (default)
+CH32VM00X_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32VM00X_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32VM00X_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32VM00X_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32VM00X_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -603,6 +618,13 @@ CH32X035_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32X035_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32X035_EVT.menu.compatibility.disabled=Disabled (default)
+CH32X035_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32X035_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32X035_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32X035_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32X035_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -721,6 +743,13 @@ CH32V10x_EVT.menu.dbg.enable_log=Core logs Enabled
 CH32V10x_EVT.menu.dbg.enable_log.build.flags.debug=
 CH32V10x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32V10x_EVT.menu.dbg.enable_all.build.flags.debug=-g
+
+
+# Compatibility mode
+CH32V10x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32V10x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32V10x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V10x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
 
 
 # C Runtime Library
@@ -971,6 +1000,13 @@ CH32V20x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32V20x_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32V20x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32V20x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32V20x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V20x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32V20x_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32V20x_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -1122,6 +1158,13 @@ CH32V30x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32V30x_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32V30x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32V30x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32V30x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V30x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32V30x_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32V30x_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -1250,6 +1293,13 @@ CH32L10x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32L10x_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32L10x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32L10x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32L10x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32L10x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32L10x_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32L10x_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -1308,6 +1358,13 @@ CH32V4x7_BOARDS.menu.clock.100MHz.build.flags.clock=-DF_CPU=100000000 -DHSE_VALU
 CH32V4x7_BOARDS.menu.clock.200MHz=200 MHz (I3C Wire unavailable)
 CH32V4x7_BOARDS.menu.clock.200MHz.build.f_cpu=200000000
 CH32V4x7_BOARDS.menu.clock.200MHz.build.flags.clock=-DF_CPU=200000000 -DHSE_VALUE=25000000
+
+
+# Compatibility mode
+CH32V4x7_BOARDS.menu.compatibility.disabled=Disabled (default)
+CH32V4x7_BOARDS.menu.compatibility.disabled.build.flags.compatibility=
+CH32V4x7_BOARDS.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V4x7_BOARDS.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
 
 
 # Upload menu
@@ -1389,6 +1446,13 @@ adafruit_jaywalk.menu.dbg.enable_log=Core logs Enabled
 adafruit_jaywalk.menu.dbg.enable_log.build.flags.debug=
 adafruit_jaywalk.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 adafruit_jaywalk.menu.dbg.enable_all.build.flags.debug=-g
+
+
+# Compatibility mode
+adafruit_jaywalk.menu.compatibility.disabled=Disabled (default)
+adafruit_jaywalk.menu.compatibility.disabled.build.flags.compatibility=
+adafruit_jaywalk.menu.compatibility.enabled=Enabled (may use more program space)
+adafruit_jaywalk.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
 
 
 adafruit_jaywalk.menu.upload_method.uf2=TinyUF2 (USB drive)

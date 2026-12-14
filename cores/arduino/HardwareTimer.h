@@ -187,9 +187,14 @@ class HardwareTimer {
 
   private:
     static void (*_deleteCallback)(HardwareTimer *timer);
-     TimerModes_t  _ChannelMode[TIMER_CHANNELS];
+    TimerModes_t  _ChannelMode[TIMER_CHANNELS];
     timerObj_t _timerObj;
     callback_function_t callbacks[1 + TIMER_CHANNELS]; //Callbacks: 0 for update, 1-4 for channels. (channel5/channel6, if any, doesn't have interrupt)
+
+#ifndef ENSURE_COMPATIBILITY
+    void TIM_TI_Config(TIM_TypeDef *TIMx, const TIM_ICInitTypeDef *sConfig, uint32_t Channel) const;
+    void TIM_SetICPrescaler(TIM_TypeDef *TIMx, uint16_t TIM_ICPSC, uint32_t Channel) const;
+#endif
 };
 
 extern timerObj_t *HardwareTimer_Handle[TIMER_NUM];
