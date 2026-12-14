@@ -247,12 +247,6 @@ def build_sketch(variant, sketch, local_build, build_properties=None, display_na
     return ret, "\n".join(output)
 
 
-def initialize_build_worker(cache_root):
-    # Concurrent CLI processes must not publish/read the same partially built core.a.
-    # Reuse a private cache for successive sketches handled by this worker.
-    os.environ["ARDUINO_BUILD_CACHE_PATH"] = os.path.join(cache_root, str(os.getpid()))
-
-
 def build_sketch_task(task):
     index, variant, sketch, local_build = task
     ret, output = build_sketch(variant, sketch, local_build)
