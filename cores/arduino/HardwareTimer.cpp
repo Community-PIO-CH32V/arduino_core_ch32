@@ -1719,6 +1719,9 @@ void HardwareTimer::TIM_OC_Init(TIM_TypeDef *TIMx, const TIM_OCInitTypeDef *sCon
       || (TIMx == TIM9)
       || (TIMx == TIM10)
     #endif
+    #if defined(CH32V4x7)
+      || (TIMx == TIM8)
+    #endif
     ;
 
   TIMx->CCER &= (uint16_t)~(TIM_CC1E << Channel);
@@ -1737,6 +1740,22 @@ void HardwareTimer::TIM_OC_Init(TIM_TypeDef *TIMx, const TIM_OCInitTypeDef *sCon
       ctlr2 = (uint16_t)((ctlr2 & ~(TIM_OIS1N << idleShift)) | (sConfig->TIM_OCNIdleState << idleShift));
     }
   }
+  #if defined(CH32VM00X)
+    // TIM2 keeps its complementary output enable and polarity bits in TIM2_DTCR
+    // (shared with BDTR), for channels 1 and 2 only. Same as the SPL TIM_OC1Init/TIM_OC2Init.
+    else if(TIMx == TIM2 && Channel == TIM_Channel_1) {
+      TIM2->TIM2_DTCR = (uint16_t)((TIM2->TIM2_DTCR & 0xFFF2) |
+                                   (sConfig->TIM_OutputNState >> 2) |
+                                   (sConfig->TIM_OCPolarity << 1) |
+                                   sConfig->TIM_OCNPolarity);
+    }
+    else if(TIMx == TIM2 && Channel == TIM_Channel_2) {
+      TIM2->TIM2_DTCR = (uint16_t)((TIM2->TIM2_DTCR & 0xFFCD) |
+                                   (sConfig->TIM_OutputNState >> 1) |
+                                   (sConfig->TIM_OCPolarity << 3) |
+                                   (sConfig->TIM_OCNPolarity << 2));
+    }
+  #endif
   TIMx->CTLR2 = ctlr2;
   *reg = mode;
   #if defined(CH32L10x)
