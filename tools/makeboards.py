@@ -224,7 +224,8 @@ def global_menus():
     groups = [[('pnum', 'Board select'), ('clock', 'Clock select'), ('usb', 'USB support (if available)'),
                ('xusb', 'USB speed (if available)'), ('xserial', 'U(S)ART select'),
                ('virtio', 'Virtual serial support')],
-              [('opt', 'Optimize'), ('dbg', 'Debug symbols and core logs'), ('rtlib', 'C Runtime Library'),
+              [('opt', 'Optimize'), ('dbg', 'Debug symbols and core logs'),
+               ('compatibility', 'Hardware compatibility'), ('rtlib', 'C Runtime Library'),
                ('upload_method', 'Upload method')],
               [('YperiADC', 'ADC Module'), ('YperiUART', 'UART Module'), ('YperiSPI', 'SPI Module'),
                ('YperiI2C', 'I2C Module'), ('YperiTimer', 'Hardware Timer')]]
@@ -380,6 +381,15 @@ def dbg(name, s):
             f'{menu}.enable_all.build.flags.debug=-g']
 
 
+def compatibility(name, s):
+    menu = f'{name}.menu.compatibility'
+    return ['# Compatibility mode',
+            f'{menu}.disabled=Disabled (default)',
+            f'{menu}.disabled.build.flags.compatibility=',
+            f'{menu}.enabled=Enabled (may use more program space)',
+            f'{menu}.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY']
+
+
 def rtlib(name, s):
     menu = f'{name}.menu.rtlib'
     specs = '--specs=nano.specs --specs=nosys.specs'
@@ -399,7 +409,7 @@ def rtlib(name, s):
 def make_boards_txt():
     blocks = ['\n'.join(global_menus())]
     for name, s in board_list.items():
-        for section in (header, pnum, serial, peripherals, usb, upload, clock, opt, dbg, rtlib):
+        for section in (header, pnum, serial, peripherals, usb, upload, clock, opt, dbg, compatibility, rtlib):
             lines = section(name, s)
             if lines:
                 blocks.append('\n'.join(lines))
