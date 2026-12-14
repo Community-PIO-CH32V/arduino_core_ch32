@@ -131,7 +131,13 @@ env.Append(
         ("ARDUINO_ARCH_CH32"),
         ("VARIANT_H", env.StringifyMacro(variant_h)),
         chip_series,
-        "NDEBUG"
+        "NDEBUG",
+        # The clock as a constant, as boards.txt passes it with the clock menu
+        # (build.flags.clock=-DF_CPU=...). Without it, F_CPU falls back to
+        # SystemCoreClock (ch32_def.h), and code that selects the clock setup
+        # at compile time, such as the CH32V4x7's 100 MHz HCLK in
+        # system_ch32v4x7.c, never sees the board's f_cpu.
+        ("F_CPU", int(str(board.get("build.f_cpu", "0")).rstrip("UuLl")))
     ],
 
     # LIBS is handled in _LIBFLAGS below
