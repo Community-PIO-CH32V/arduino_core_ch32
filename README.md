@@ -30,7 +30,7 @@ The original core was published by WCH ([openwch/arduino_core_ch32](https://gith
 | :-- | :-- |
 | [Arduino core](https://github.com/ch32-community/arduino_core_ch32) | Arduino API implementation, variants and libraries for CH32 |
 | [openocd_wch](https://github.com/ch32-community/openocd_wch) | OpenOCD build that uploads and debugs over WCH-LinkE |
-| [riscv-none-embed-gcc](https://github.com/ch32-community/risc-none-embed-gcc) | Toolchain with WCH's custom half-word/byte compression extensions and hardware stack push/pop |
+| riscv-gcc ([Win](https://github.com/ch32-community/wch_gcc_windows), [Mac](https://github.com/ch32-community/wch_gcc_macos), [Linux](https://github.com/ch32-community/wch_gcc_linux)) | Toolchain with WCH's custom half-word/byte compression extensions and hardware stack push/pop |
 
 ## 🚀 Installation
 
@@ -40,13 +40,19 @@ The original core was published by WCH ([openwch/arduino_core_ch32](https://gith
 2. Paste this URL into **Additional boards manager URLs**:
 
    ```
-   https://github.com/ch32-community/board_manager_files/raw/main/package_ch32v_index.json
+   https://github.com/ch32-community/board_manager_files/raw/main/package_ch32-community_index.json
    ```
 
 3. Open **Tools → Board → Boards Manager**, search for **ch32**, and click **Install**.
 4. Pick your board under **Tools → Board**, plug in a WCH-LinkE, and hit **Upload**.
 
 Linux and macOS need a one-time extra step. See [Platform setup](#-platform-setup).
+
+**Adafruit Jaywalk (CH32V203G6)** uses the 96 MHz internal clock and USB device
+peripheral. Select **Adafruit Jaywalk**, double-click RESET to mount **DAPBOOT**,
+then select that drive and upload with **TinyUF2 (USB drive)**. This leaves
+the first 24 KiB of flash for the bootloader. **WCH-ISP** and **WCH-SWD** build
+a factory image starting at address zero and can overwrite the bootloader.
 
 ### Quick test
 
@@ -85,6 +91,26 @@ If your board variant doesn't define `LED_BUILTIN`, substitute a GPIO pin that h
 | \[empty\] | Unknown |
 
 Missing your chip? [Open an issue](https://github.com/ch32-community/arduino_core_ch32/issues/new) or send a pull request. New variants are very welcome.
+
+## ⚙️ Board options
+
+### Hardware compatibility
+
+**Tools > Hardware compatibility** chooses how the `HardwareTimer` library talks to the timer hardware.
+
+| Setting | What it does |
+| :-- | :-- |
+| **Disabled (default)** | Uses smaller, faster code that writes the timer registers directly. It relies on the register layout of the supported CH32 chips. |
+| **Enabled** | Defines `ENSURE_COMPATIBILITY` and uses WCH's standard peripheral library functions (`TIM_ICInit`, `TIM_OCxPreloadConfig`, and so on). Expect a few hundred bytes more flash. |
+
+Leave it on **Disabled** unless you run into one of these:
+
+- Timer features (PWM, input capture, frequency measurement) behave differently than expected, and you want to rule out the direct-register code.
+- You are porting the core to a new chip whose timer registers differ from the supported ones. A build stopping with a `static_assert` error that mentions `ENSURE_COMPATIBILITY` means the direct-register code doesn't match that chip.
+
+Both settings use the same `HardwareTimer` API, so your sketch doesn't change.
+
+With Arduino CLI, add the option to the FQBN, for example `--fqbn ch32-community:ch32v:CH32V20x_EVT:compatibility=enabled`. With other build systems, add `-DENSURE_COMPATIBILITY` to the compiler flags.
 
 ## 🖥️ Platform setup
 
