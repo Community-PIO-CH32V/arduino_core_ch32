@@ -138,7 +138,9 @@ typedef struct
  */
 __attribute__( ( always_inline ) ) RV_STATIC_INLINE void __enable_irq()
 {
-  __asm volatile ("csrs mstatus, %0" : : "r" (0x88) );
+  /* "memory": keep shared-data accesses before interrupts() inside the
+     protected section; the compiler may not move them past this point */
+  __asm volatile ("csrs mstatus, %0" : : "r" (0x88) : "memory");
 }
 
 /*********************************************************************
@@ -151,8 +153,10 @@ __attribute__( ( always_inline ) ) RV_STATIC_INLINE void __enable_irq()
  */
 __attribute__( ( always_inline ) ) RV_STATIC_INLINE void __disable_irq()
 {
-  __asm volatile ("csrc mstatus, %0" : : "r" (0x88) );
-  __asm volatile ("fence.i");
+  /* "memory": keep shared-data accesses after noInterrupts() inside the
+     protected section (fence.i orders instruction fetch, not the compiler) */
+  __asm volatile ("csrc mstatus, %0" : : "r" (0x88) : "memory");
+  __asm volatile ("fence.i" ::: "memory");
 }
 
 /*********************************************************************
