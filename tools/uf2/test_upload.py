@@ -52,6 +52,17 @@ class UploadTests(unittest.TestCase):
         with patch.object(upload.os.path, 'ismount', return_value=True):
             self.assert_rejected(self.volume)
 
+    @patch('ctypes.windll', create=True)
+    def test_removable_drives_filters_the_windows_drive_mask(self, windll):
+        kernel = windll.kernel32
+        # A and Z are removable, C is fixed, and D is absent from the mask.
+        kernel.GetLogicalDrives.return_value = (1 << 0) | (1 << 2) | (1 << 25)
+        types = {'A:\\': 2, 'C:\\': 3, 'D:\\': 2, 'Z:\\': 2}
+        kernel.GetDriveTypeW.side_effect = types.__getitem__
+        self.assertEqual(list(upload.removable_drives()), [Path('A:\\'), Path('Z:\\')])
+        kernel.GetLogicalDrives.assert_called_once_with()
+        self.assertEqual(kernel.GetDriveTypeW.call_count, 3)
+
     @patch.object(upload.sys, 'platform', 'win32')
     def test_legacy_port_selects_only_matching_board(self):
         other = self.root / 'other volume'
