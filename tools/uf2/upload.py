@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 
 def removable_drives():
@@ -19,15 +20,32 @@ def removable_drives():
             yield Path(root)
 
 
-def matches_board(volume, board_id):
-    try:
-        with (volume / 'INFO_UF2.TXT').open(encoding='utf-8') as info:
-            for line in info:
-                if line.startswith('Board-ID:'):
-                    return line.partition(':')[2].strip() == board_id
-    except (OSError, UnicodeError):
-        pass
-    return False
+def wait_for_volume(board_id, drives):
+    """Windows can list a drive before INFO_UF2.TXT is readable."""
+    deadline = time.monotonic() + 10
+    while True:
+        matches = []
+        details = []
+        for drive in drives():
+            try:
+                with (drive / 'INFO_UF2.TXT').open(encoding='utf-8') as info:
+                    found = next((line.partition(':')[2].strip() for line in info
+                                  if line.startswith('Board-ID:')), None)
+            except (OSError, UnicodeError) as error:
+                details.append(f'{drive} {error}')
+                continue
+            if found == board_id:
+                matches.append(drive)
+            else:
+                details.append(f'{drive} Board-ID {found or "missing"}')
+        if len(matches) == 1:
+            return str(matches[0])
+        if matches:
+            raise ValueError(f'Multiple drives match {board_id}. Connect only one matching board')
+        if time.monotonic() >= deadline:
+            reason = '; '.join(details) or 'no candidate drives detected'
+            raise ValueError(f'Timed out waiting for {board_id}. Checked: {reason}')
+        time.sleep(0.2)
 
 
 def main(argv=None):
@@ -40,16 +58,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     volume_name = args.volume
-    # The IDE 1.x UF2_Board port carries no drive letter. Never guess from a
-    # COM port, a missing path or just the family ID (shared by both Metros).
+    # The UF2_Board port supplies neither a serial port nor a drive letter.
     if volume_name == 'UF2_Board' and sys.platform == 'win32':
         if not args.board_id:
             parser.error('UF2_Board requires a TinyUF2 Board-ID')
-        matches = [drive for drive in removable_drives() if matches_board(drive, args.board_id)]
-        if len(matches) != 1:
-            parser.error(f'Found {len(matches)} drives for {args.board_id}. '
-                         'Mount exactly one matching board in bootloader mode.')
-        volume_name = str(matches[0])
+        try:
+            volume_name = wait_for_volume(args.board_id, removable_drives)
+        except ValueError as error:
+            parser.error(f'{error}. Double-click RESET to enter the bootloader.')
     if os.name == 'nt':
         drive, tail = os.path.splitdrive(volume_name)
         if drive and not tail:

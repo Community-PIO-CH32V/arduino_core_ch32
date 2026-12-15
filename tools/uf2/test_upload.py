@@ -67,7 +67,25 @@ class UploadTests(unittest.TestCase):
         self.assertFalse((other / 'NEW.UF2').exists())
 
     @patch.object(upload.sys, 'platform', 'win32')
-    def test_legacy_port_rejects_missing_wrong_and_ambiguous_ids(self):
+    def test_recovery_waits_for_info_without_a_serial_port(self):
+        marker = self.volume / 'INFO_UF2.TXT'
+        with patch.object(upload, 'removable_drives', return_value=[self.volume]), \
+                patch.object(upload.time, 'sleep') as wait, \
+                patch.object(upload.os.path, 'ismount', return_value=True):
+            wait.side_effect = lambda _: marker.write_text('Board-ID: Test\n')
+            args = self.arguments('UF2_Board') + ['--board-id', 'Test']
+            self.assertEqual(upload.main(args), 0)
+        wait.assert_called_once()
+        self.assertTrue((self.volume / 'NEW.UF2').is_file())
+
+    def test_recovery_timeout_reports_unreadable_drive(self):
+        with patch.object(upload.time, 'monotonic', side_effect=[0, 11]):
+            with self.assertRaisesRegex(ValueError, 'selected volume.*INFO_UF2.TXT'):
+                upload.wait_for_volume('Test', lambda: [self.volume])
+
+    @patch.object(upload.sys, 'platform', 'win32')
+    @patch.object(upload.time, 'monotonic', side_effect=[0, 11, 0])
+    def test_legacy_port_rejects_missing_wrong_and_ambiguous_ids(self, _clock):
         other = self.root / 'other volume'
         other.mkdir()
         for volume in (self.volume, other):

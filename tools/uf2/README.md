@@ -78,11 +78,10 @@ an `INFO_UF2.TXT` file before writing `NEW.UF2` there. Missing drives, ordinary
 directories, and stale mount directories are rejected. On Windows, a bare
 drive letter such as `D:` selects the drive's root.
 
-On Windows with Arduino IDE 1.8.19, double-click RESET and select **UF2_Board**
-if that port is available. It supplies no drive letter, so the uploader looks
-for exactly one removable volume whose `INFO_UF2.TXT` Board-ID matches
-`build.uf2_board_id`. A missing or ambiguous match cancels the upload.
-Ordinary COM ports and explicit paths never trigger this search.
+On Windows, if the sketch crashes or has no COM port, double-click RESET
+and select **UF2_Board** if available. The uploader waits up to ten seconds
+for one removable drive with a matching Board-ID in `INFO_UF2.TXT`.
+If more than one matches, select the intended drive explicitly.
 
 Both recipes use conversion-only mode with an explicit output path, avoiding
 the converter's automatic deployment to every UF2 drive. Volume validation is
