@@ -81,9 +81,11 @@ class UploadTests(unittest.TestCase):
             self.assert_rejected('UF2_Board', '--board-id', 'Test')
 
     @patch.object(upload.sys, 'platform', 'win32')
-    def test_serial_port_does_not_trigger_discovery(self):
-        with patch.object(upload, 'removable_drives') as scan:
-            self.assert_rejected('COM42', '--board-id', 'Test')
+    def test_unrecognized_board_does_not_scan_for_serial_ports(self):
+        with patch.object(upload, 'removable_drives') as scan, \
+                patch.object(Path, 'resolve', return_value=self.volume):
+            for width in range(1, 4):
+                self.assert_rejected('COM' + '9' * width, '--board-id', 'Test')
             scan.assert_not_called()
 
     def test_upload_uses_only_selected_volume(self):
