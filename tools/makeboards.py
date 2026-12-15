@@ -210,8 +210,10 @@ uf2_board_list = {
         # preserve the installed 32 KiB TinyUF2 bootloader
         'uf2': {'family': '0x7b8c32a7', 'offset': 0x8000, 'vid': '0x239A'},
         'pnums': {
-            'ADAFRUIT_METRO_CH32V407': {'label': 'Adafruit Metro CH32V407', 'chip': 'CH32V407', 'pid': '0x817D'},
-            'ADAFRUIT_METRO_CH32V467': {'label': 'Adafruit Metro CH32V467', 'chip': 'CH32V467', 'pid': '0x817F'},
+            'ADAFRUIT_METRO_CH32V407': {'label': 'Adafruit Metro CH32V407', 'chip': 'CH32V407', 'pid': '0x817D',
+                                       'uf2_board_id': 'Metro-CH32V407-RevA'},
+            'ADAFRUIT_METRO_CH32V467': {'label': 'Adafruit Metro CH32V467', 'chip': 'CH32V467', 'pid': '0x817F',
+                                       'uf2_board_id': 'Metro-CH32V467-RevA'},
         },
     },
 }
@@ -449,6 +451,7 @@ def jaywalk_board():
            f'{menu}.upload.protocol=', f'{menu}.build.board={variant}_UF2',
            f'{menu}.build.flash_offset=0x6000', f'{menu}.upload.maximum_size={200 * 1024}',
            f'{menu}.build.uf2_family=0x699b62ec', f'{menu}.build.preferred_out_format=uf2',
+           f'{menu}.build.uf2_board_id=CH32V203G6-Adafruit-DAP-UART-v1',
            f'{menu}.recipe.objcopy.uf2.pattern={{tools.uf2.convert.pattern}}']
     return [base, opt(name, {}), dbg(name, {}), compatibility(name, {}), uf2, upload(name, {})]
 
@@ -510,7 +513,8 @@ def uf2_boards(name, s):
     for pid, p in s['pnums'].items():
         menu = f'{name}.menu.pnum.{pid}'
         blocks.append([f'{menu}={p["label"]}', f'{menu}.build.board={pid}',
-                       f'{menu}.build.chip={p["chip"]}', f'{menu}.build.pid={p["pid"]}'])
+                       f'{menu}.build.chip={p["chip"]}', f'{menu}.build.pid={p["pid"]}',
+                       f'{menu}.build.uf2_board_id={p["uf2_board_id"]}'])
     return blocks
 
 

@@ -25,10 +25,10 @@ class UploadTests(unittest.TestCase):
         return ['--volume', str(volume or self.volume), '--family', '0x12345678',
                 '--base', '0x4000', str(self.firmware)]
 
-    def assert_rejected(self, volume):
+    def assert_rejected(self, volume, *extra):
         with patch.object(upload.subprocess, 'run') as converter:
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as result:
-                upload.main(self.arguments(volume))
+                upload.main(self.arguments(volume) + list(extra))
             self.assertNotEqual(result.exception.code, 0)
             converter.assert_not_called()
         self.assertFalse((self.volume / 'NEW.UF2').exists())
@@ -51,6 +51,40 @@ class UploadTests(unittest.TestCase):
         (self.volume / 'INFO_UF2.TXT').mkdir()
         with patch.object(upload.os.path, 'ismount', return_value=True):
             self.assert_rejected(self.volume)
+
+    @patch.object(upload.sys, 'platform', 'win32')
+    def test_legacy_port_selects_only_matching_board(self):
+        other = self.root / 'other volume'
+        other.mkdir()
+        (other / 'INFO_UF2.TXT').write_text('Board-ID: Other\n')
+        (self.volume / 'INFO_UF2.TXT').write_text('TinyUF2\nBoard-ID: Test\n')
+        drives = [self.root / 'empty slot', other, self.volume]
+        with patch.object(upload, 'removable_drives', return_value=drives), \
+                patch.object(upload.os.path, 'ismount', return_value=True):
+            args = self.arguments('UF2_Board') + ['--board-id', 'Test']
+            self.assertEqual(upload.main(args), 0)
+        self.assertTrue((self.volume / 'NEW.UF2').is_file())
+        self.assertFalse((other / 'NEW.UF2').exists())
+
+    @patch.object(upload.sys, 'platform', 'win32')
+    def test_legacy_port_rejects_missing_wrong_and_ambiguous_ids(self):
+        other = self.root / 'other volume'
+        other.mkdir()
+        for volume in (self.volume, other):
+            (volume / 'INFO_UF2.TXT').write_text('Board-ID: Test\n')
+        drives = [self.volume]
+        with patch.object(upload, 'removable_drives', return_value=drives), \
+                patch.object(upload.os.path, 'ismount', return_value=True):
+            self.assert_rejected('UF2_Board')
+            self.assert_rejected('UF2_Board', '--board-id', 'Tes')
+            drives.append(other)
+            self.assert_rejected('UF2_Board', '--board-id', 'Test')
+
+    @patch.object(upload.sys, 'platform', 'win32')
+    def test_serial_port_does_not_trigger_discovery(self):
+        with patch.object(upload, 'removable_drives') as scan:
+            self.assert_rejected('COM42', '--board-id', 'Test')
+            scan.assert_not_called()
 
     def test_upload_uses_only_selected_volume(self):
         other = self.root / 'other volume'
