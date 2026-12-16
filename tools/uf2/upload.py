@@ -20,31 +20,56 @@ def removable_drives():
             yield Path(root)
 
 
+def windows_volume(drive):
+    """Bind the marker read and converter output to the same Windows volume."""
+    import ctypes
+
+    name = ctypes.create_unicode_buffer(64)
+    if not ctypes.windll.kernel32.GetVolumeNameForVolumeMountPointW(
+            str(drive), name, len(name)):
+        raise ctypes.WinError()
+    try:
+        os.stat(name.value)
+    except OSError as error:
+        if error.winerror == 21:  # ERROR_NOT_READY on an empty card reader
+            return None
+        raise
+    return Path(name.value)
+
+
 def wait_for_volume(board_id, drives):
     """Windows can list a drive before INFO_UF2.TXT is readable."""
     deadline = time.monotonic() + 10
     while True:
         matches = []
         details = []
+        pending = False
         for drive in drives():
             try:
-                with (drive / 'INFO_UF2.TXT').open(encoding='utf-8') as info:
+                volume = windows_volume(drive)
+                if volume is None:
+                    continue
+                with (volume / 'INFO_UF2.TXT').open(encoding='utf-8') as info:
                     found = next((line.partition(':')[2].strip() for line in info
                                   if line.startswith('Board-ID:')), None)
             except (OSError, UnicodeError) as error:
+                pending = True
                 details.append(f'{drive} {error}')
                 continue
             if found == board_id:
-                matches.append(drive)
+                matches.append(volume)
             else:
+                if not found:
+                    pending = True
                 details.append(f'{drive} Board-ID {found or "missing"}')
-        if len(matches) == 1:
-            return str(matches[0])
-        if matches:
+        if len(matches) > 1:
             raise ValueError(f'Multiple drives match {board_id}. Connect only one matching board')
+        if matches and not pending:
+            return matches[0]
         if time.monotonic() >= deadline:
             reason = '; '.join(details) or 'no candidate drives detected'
-            raise ValueError(f'Timed out waiting for {board_id}. Checked: {reason}')
+            raise ValueError(f'Cannot identify a unique {board_id}. Checked: {reason}. '
+                             'Select the intended drive explicitly')
         time.sleep(0.2)
 
 
@@ -63,21 +88,23 @@ def main(argv=None):
         if not args.board_id:
             parser.error('UF2_Board requires a TinyUF2 Board-ID')
         try:
-            volume_name = wait_for_volume(args.board_id, removable_drives)
+            # Keep the GUID path. resolve() can turn it back into a drive letter.
+            volume = wait_for_volume(args.board_id, removable_drives)
         except ValueError as error:
             parser.error(f'{error}. Double-click RESET to enter the bootloader.')
-    if os.name == 'nt':
-        drive, tail = os.path.splitdrive(volume_name)
-        if drive and not tail:
-            # Arduino accepts D: as a port; use its root, not its current folder.
-            volume_name += os.sep
-    try:
-        volume = Path(volume_name).resolve()
-        if not os.path.ismount(volume) or not (volume / 'INFO_UF2.TXT').is_file():
-            parser.error(f'Not a mounted UF2 volume: {volume}. Enter the bootloader '
-                         'and select its mounted volume.')
-    except OSError as error:
-        parser.error(f'Cannot access UF2 volume: {error}')
+    else:
+        if os.name == 'nt':
+            drive, tail = os.path.splitdrive(volume_name)
+            if drive and not tail:
+                # Arduino accepts D: as a port; use its root, not its current folder.
+                volume_name += os.sep
+        try:
+            volume = Path(volume_name).resolve()
+            if not os.path.ismount(volume) or not (volume / 'INFO_UF2.TXT').is_file():
+                parser.error(f'Not a mounted UF2 volume: {volume}. Enter the bootloader '
+                             'and select its mounted volume.')
+        except OSError as error:
+            parser.error(f'Cannot access UF2 volume: {error}')
 
     # Conversion-only mode writes exclusively to the explicitly selected volume.
     return subprocess.run([

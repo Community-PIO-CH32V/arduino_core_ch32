@@ -81,7 +81,8 @@ drive letter such as `D:` selects the drive's root.
 On Windows, if the sketch crashes or has no COM port, double-click RESET
 and select **UF2_Board** if available. The uploader waits up to ten seconds
 for one removable drive with a matching Board-ID in `INFO_UF2.TXT`.
-If more than one matches, select the intended drive explicitly.
+If multiple boards match or another mounted removable drive has no readable
+Board-ID, select the intended drive explicitly.
 
 Both recipes use conversion-only mode with an explicit output path, avoiding
 the converter's automatic deployment to every UF2 drive. Volume validation is

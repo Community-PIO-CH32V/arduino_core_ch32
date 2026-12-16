@@ -20,6 +20,10 @@ class UploadTests(unittest.TestCase):
         self.firmware.write_bytes(bytes(range(256)))
         self.volume = self.root / 'selected volume'
         self.volume.mkdir()
+        # Use temporary directories in place of Windows volume GUID paths.
+        lookup = patch.object(upload, 'windows_volume', side_effect=lambda drive: drive)
+        self.lookup = lookup.start()
+        self.addCleanup(lookup.stop)
 
     def arguments(self, volume=None):
         return ['--volume', str(volume or self.volume), '--family', '0x12345678',
@@ -70,6 +74,7 @@ class UploadTests(unittest.TestCase):
         (other / 'INFO_UF2.TXT').write_text('Board-ID: Other\n')
         (self.volume / 'INFO_UF2.TXT').write_text('TinyUF2\nBoard-ID: Test\n')
         drives = [self.root / 'empty slot', other, self.volume]
+        self.lookup.side_effect = [None, other, self.volume]
         with patch.object(upload, 'removable_drives', return_value=drives), \
                 patch.object(upload.os.path, 'ismount', return_value=True):
             args = self.arguments('UF2_Board') + ['--board-id', 'Test']
@@ -93,6 +98,52 @@ class UploadTests(unittest.TestCase):
         with patch.object(upload.time, 'monotonic', side_effect=[0, 11]):
             with self.assertRaisesRegex(ValueError, 'selected volume.*INFO_UF2.TXT'):
                 upload.wait_for_volume('Test', lambda: [self.volume])
+
+    @patch.object(upload.sys, 'platform', 'win32')
+    def test_late_second_match_prevents_upload(self):
+        other = self.root / 'still mounting'
+        other.mkdir()
+        (self.volume / 'INFO_UF2.TXT').write_text('Board-ID: Test\n')
+        marker = other / 'INFO_UF2.TXT'
+        with patch.object(upload, 'removable_drives', return_value=[self.volume, other]), \
+                patch.object(upload.time, 'sleep') as wait:
+            wait.side_effect = lambda _: marker.write_text('Board-ID: Test\n')
+            self.assert_rejected('UF2_Board', '--board-id', 'Test')
+        wait.assert_called_once()
+        self.assertFalse((other / 'NEW.UF2').exists())
+
+    @patch.object(upload.sys, 'platform', 'win32')
+    def test_unreadable_second_marker_does_not_establish_uniqueness(self):
+        other = self.root / 'undecodable'
+        other.mkdir()
+        (self.volume / 'INFO_UF2.TXT').write_text('Board-ID: Test\n')
+        (other / 'INFO_UF2.TXT').write_bytes(b'Board-ID: \xff')
+        with patch.object(upload, 'removable_drives', return_value=[self.volume, other]), \
+                patch.object(upload.time, 'monotonic', side_effect=[0, 11]):
+            self.assert_rejected('UF2_Board', '--board-id', 'Test')
+
+    @patch.object(upload.sys, 'platform', 'win32')
+    def test_reused_drive_letter_cannot_redirect_converter(self):
+        letter = self.root / 'reassigned drive'
+        letter.mkdir()
+        (letter / 'INFO_UF2.TXT').write_text('Board-ID: Other\n')
+        (self.volume / 'INFO_UF2.TXT').write_text('Board-ID: Test\n')
+        self.lookup.side_effect = [self.volume]
+        with patch.object(upload, 'removable_drives', return_value=[letter]), \
+                patch.object(Path, 'resolve', return_value=letter):
+            args = self.arguments('UF2_Board') + ['--board-id', 'Test']
+            self.assertEqual(upload.main(args), 0)
+        self.lookup.assert_called_once_with(letter)
+        self.assertTrue((self.volume / 'NEW.UF2').is_file())
+        self.assertFalse((letter / 'NEW.UF2').exists())
+
+    @patch.object(upload.sys, 'platform', 'win32')
+    def test_unresolved_volume_identity_prevents_upload(self):
+        (self.volume / 'INFO_UF2.TXT').write_text('Board-ID: Test\n')
+        self.lookup.side_effect = [self.volume, OSError('volume lookup failed')]
+        with patch.object(upload, 'removable_drives', return_value=[self.volume, self.root]), \
+                patch.object(upload.time, 'monotonic', side_effect=[0, 11]):
+            self.assert_rejected('UF2_Board', '--board-id', 'Test')
 
     @patch.object(upload.sys, 'platform', 'win32')
     @patch.object(upload.time, 'monotonic', side_effect=[0, 11, 0])
