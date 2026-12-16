@@ -62,6 +62,12 @@ install neither board definitions nor a bootloader.
 
 ## Export and upload
 
+On Windows, select the COM port for your Adafruit Jaywalk, Metro CH32V407 or
+Metro CH32V467 and click **Upload** with **TinyUF2** selected. Arduino touches
+the port at 1200 baud. The uploader waits up to ten seconds for a drive with
+the matching USB serial number and Board-ID. The running sketch needs USB CDC
+with 1200-baud bootloader support (Adafruit TinyUSB Library 3.8.3 or later).
+
 For an opted-in board, compiling produces `.uf2` alongside `.bin` and `.hex`.
 The `build.preferred_out_format` setting selects UF2 for Export Compiled Binary.
 To upload, enter the board's bootloader and pass its mounted volume path as the
@@ -72,8 +78,7 @@ arduino-cli upload --fqbn <package>:ch32v:<board> --port D: --input-dir <build-o
 ```
 
 On Linux or macOS, use the volume's mount path instead of `D:`. Select the
-intended board's volume explicitly; automatic serial-port-to-volume discovery
-and reset are not provided. The upload wrapper requires a mounted volume with
+intended board's volume explicitly. The upload wrapper requires a mounted volume with
 an `INFO_UF2.TXT` file before writing `NEW.UF2` there. Missing drives, ordinary
 directories, and stale mount directories are rejected. On Windows, a bare
 drive letter such as `D:` selects the drive's root.

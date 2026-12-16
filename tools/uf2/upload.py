@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -68,7 +69,7 @@ def wait_for_volume(board_id, drives):
             return matches[0]
         if time.monotonic() >= deadline:
             reason = '; '.join(details) or 'no candidate drives detected'
-            raise ValueError(f'Cannot identify a unique {board_id}. Checked: {reason}. '
+            raise ValueError(f'Timed out waiting for a unique {board_id}. Checked: {reason}. '
                              'Select the intended drive explicitly')
         time.sleep(0.2)
 
@@ -82,13 +83,20 @@ def main(argv=None):
     parser.add_argument('input', help='compiled BIN file')
     args = parser.parse_args(argv)
 
+    # Keep discovered GUID paths intact. resolve() can restore a drive letter.
     volume_name = args.volume
-    # The UF2_Board port supplies neither a serial port nor a drive letter.
-    if volume_name == 'UF2_Board' and sys.platform == 'win32':
+    if sys.platform == 'win32' and re.fullmatch(r'COM[1-9][0-9]*', volume_name, re.I):
+        if args.board_id not in USB_DEVICES:
+            parser.error('Select a supported TinyUF2 board or specify its mounted drive.')
+        try:
+            volume = wait_for_board(volume_name, args.board_id)
+        except (OSError, ValueError) as error:
+            parser.error(f'{error}. Double-click RESET and select the mounted drive.')
+    elif sys.platform == 'win32' and volume_name == 'UF2_Board':
+        # The UF2_Board port supplies neither a serial port nor a drive letter.
         if not args.board_id:
             parser.error('UF2_Board requires a TinyUF2 Board-ID')
         try:
-            # Keep the GUID path. resolve() can turn it back into a drive letter.
             volume = wait_for_volume(args.board_id, removable_drives)
         except ValueError as error:
             parser.error(f'{error}. Double-click RESET to enter the bootloader.')
@@ -112,6 +120,67 @@ def main(argv=None):
         '-c', '-f', args.family, '-b', args.base,
         '-o', str(volume / 'NEW.UF2'), args.input,
     ]).returncode
+
+
+# The two Metros share a UF2 family, but have different CDC and bootloader IDs.
+USB_DEVICES = {
+    'CH32V203G6-Adafruit-DAP-UART-v1': 'VID_239A&PID_8189',
+    'Metro-CH32V407-RevA': 'VID_239A&PID_817D',
+    'Metro-CH32V467-RevA': 'VID_239A&PID_817F',
+}
+
+
+def usb_serial(port, device_id):
+    """Find the USB parent of the selected CDC port after Arduino closed it."""
+    import winreg
+
+    # Windows retains the CDC interface and its parent under the same ContainerID
+    # while the board re-enumerates. No second port open or pyserial is needed.
+    device = rf'SYSTEM\CurrentControlSet\Enum\USB\{device_id}'
+
+    def instances(suffix):
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, device + suffix) as root:
+            for index in range(winreg.QueryInfoKey(root)[0]):
+                name = winreg.EnumKey(root, index)
+                try:
+                    with winreg.OpenKey(root, name) as key:
+                        container = winreg.QueryValueEx(key, 'ContainerID')[0]
+                        if suffix:
+                            with winreg.OpenKey(key, 'Device Parameters') as params:
+                                name = winreg.QueryValueEx(params, 'PortName')[0]
+                        yield name.upper(), container
+                except FileNotFoundError:
+                    continue
+
+    containers = {cid for name, cid in instances('&MI_00') if name == port.upper()}
+    serials = [uid for uid, cid in instances('') if cid in containers]
+    if len(serials) != 1:
+        raise ValueError(f'Cannot identify a unique {device_id} device on {port}')
+    return serials[0]
+
+
+def drive_serial(volume):
+    """Read the USBSTOR instance ID for a drive letter without opening the disk."""
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\MountedDevices') as mounts:
+            data = winreg.QueryValueEx(mounts, '\\DosDevices\\' + volume.drive)[0]
+        match = re.search(r'USBSTOR#[^#]+#([0-9A-F]+)&\d+#', data.decode('utf-16-le'), re.I)
+        if match:
+            return match.group(1).upper()
+    except (OSError, UnicodeError):
+        pass
+    return None
+
+
+def wait_for_board(port, board_id):
+    serial = usb_serial(port, USB_DEVICES[board_id])
+
+    def selected_drives():
+        return (drive for drive in removable_drives() if drive_serial(drive) == serial)
+
+    return wait_for_volume(board_id, selected_drives)
 
 
 if __name__ == '__main__':

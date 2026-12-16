@@ -422,6 +422,11 @@ def make_boards_txt():
     return '\n\n\n'.join(blocks) + '\n'
 
 
+def uf2_touch(menu):
+    # TinyUF2 reappears as a disk, so the uploader waits for the matching drive.
+    return [f'{menu}.upload.use_1200bps_touch.windows=true', f'{menu}.upload.wait_for_upload_port=false']
+
+
 def jaywalk_board():
     """The upload method selects both the V203 flash layout and the file format."""
     name = 'adafruit_jaywalk'
@@ -448,6 +453,7 @@ def jaywalk_board():
     # the full flash at address zero for factory provisioning and recovery.
     menu = f'{name}.menu.upload_method.uf2'
     uf2 = [f'{menu}=TinyUF2 (USB drive)', f'{menu}.upload.tool=uf2', f'{menu}.upload.tool.default=uf2',
+           *uf2_touch(menu),
            f'{menu}.upload.protocol=', f'{menu}.build.board={variant}_UF2',
            f'{menu}.build.flash_offset=0x6000', f'{menu}.upload.maximum_size={200 * 1024}',
            f'{menu}.build.uf2_family=0x699b62ec', f'{menu}.build.preferred_out_format=uf2',
@@ -508,6 +514,7 @@ def uf2_boards(name, s):
                    f'{menu}=TinyUF2 (USB drive)',
                    f'{menu}.upload.tool=uf2',
                    f'{menu}.upload.tool.default=uf2',
+                   *uf2_touch(menu),
                    f'{menu}.upload.protocol=',
                    f'{menu}.recipe.objcopy.uf2.pattern={{tools.uf2.convert.pattern}}'])
     for pid, p in s['pnums'].items():
