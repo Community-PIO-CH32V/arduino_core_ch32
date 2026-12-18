@@ -175,6 +175,10 @@ void i2c_custom_init(i2c_t *obj, uint32_t timing, uint32_t addressingMode, uint3
           return;
         owners[index] = obj;
         obj->i2c = bus;
+#if OPT_I2C_SLAVE
+        if (!obj->isMaster && obj->prepareRx)
+          obj->prepareRx(obj);
+#endif
         if (obj->isMaster)
           recover_bus(obj);
 
@@ -251,13 +255,40 @@ void i2c_custom_init(i2c_t *obj, uint32_t timing, uint32_t addressingMode, uint3
   }
 }
 
+static inline uint32_t stop_counter(void)
+{
+#if defined(CH32V10x)
+  return *(volatile uint32_t *)SYSTICK_CNTL;
+#else
+  return (uint32_t)SysTick->CNT;
+#endif
+}
+
 // Disabling or resetting I2C while STOP is pending can strand the bus.
 static bool wait_for_stop(i2c_t *obj)
 {
-  uint32_t start = GetTick();
+  if (!(obj->i2c->CTLR1 & I2C_CTLR1_STOP))
+    return true;
+
+  // GetTick() needs interrupts. Accumulate raw SysTick counts across the
+  // 1 ms reloads, with a finite poll budget even if SysTick is stopped.
+#if defined(CH32V10x)
+  uint32_t period = *(volatile uint32_t *)SYSTICK_CMPL + 1U;
+#else
+  uint32_t period = (uint32_t)SysTick->CMP + 1U;
+#endif
+  uint32_t previous = stop_counter();
+  uint32_t remaining = period * I2C_TIMEOUT_TICK;
+  uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
   while (obj->i2c->CTLR1 & I2C_CTLR1_STOP) {
-    if (GetTick() - start > I2C_TIMEOUT_TICK)
+    uint32_t current = stop_counter();
+    uint32_t elapsed = current - previous;
+    if (current < previous)
+      elapsed += period;
+    if (elapsed >= remaining || polls-- == 0)
       return false;
+    remaining -= elapsed;
+    previous = current;
   }
   return true;
 }

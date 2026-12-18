@@ -112,6 +112,7 @@ struct i2c_s {
   volatile uint8_t i2cTxRxBuffer[I2C_TXRX_BUFFER_SIZE];
   volatile uint8_t i2cTxRxBufferSize;
 #if OPT_I2C_SLAVE
+  void (*prepareRx)(i2c_t *);
   volatile uint8_t slaveMode;
   volatile uint8_t slaveTxIndex;
 #endif // #if OPT_I2C_SLAVE  

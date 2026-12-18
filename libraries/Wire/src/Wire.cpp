@@ -28,6 +28,9 @@ extern "C" {
 }
 
 #include "Wire.h"
+#if OPT_I2C_SLAVE
+#include <util/atomic.h>
+#endif
 
 // Distinguish master from slave.
 // 0x01 is a reserved value, and thus cannot be used by slave devices
@@ -81,8 +84,12 @@ void TwoWire::begin(uint8_t address, bool generalCall, bool NoStretchMode)
 
 #if OPT_I2C_SLAVE
   if (!_i2c.isMaster) {
-    // Allocate and attach callbacks before the first address interrupt.
-    allocateRxBuffer(I2C_TXRX_BUFFER_SIZE);
+    // Prepare storage only after this target has claimed its peripheral.
+    _i2c.prepareRx = [](i2c_t *obj) {
+      TwoWire *wire = (TwoWire *)obj->__this;
+      if (wire->user_onReceive)
+        wire->allocateRxBuffer(I2C_TXRX_BUFFER_SIZE);
+    };
     i2c_attachSlaveTxEvent(&_i2c, onRequestService);
     i2c_attachSlaveRxEvent(&_i2c, onReceiveService);
   }
@@ -447,9 +454,12 @@ void TwoWire::onRequestService(i2c_t *obj)
 
 #if OPT_I2C_SLAVE
 // sets function called on slave write
-void TwoWire::onReceive(cb_function_receive_t function)
-{
-  user_onReceive = function;
+void TwoWire::onReceive(cb_function_receive_t function) {
+  // A callback may be registered after begin(). Allocate before publishing
+  // it to the ISR, and destroy the previous callback outside the atomic block.
+  if (function && !_i2c.isMaster && _i2c.i2c)
+    allocateRxBuffer(I2C_TXRX_BUFFER_SIZE);
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { user_onReceive.swap(function); }
 }
 
 // sets function called on slave read

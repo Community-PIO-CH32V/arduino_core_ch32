@@ -17,6 +17,8 @@ void i2c_target_init(i2c_t *obj, uint32_t ownAddress) {
       obj->NoStretchMode || ownAddress < (0x08 << 1) ||
       ownAddress > (0x77 << 1))
     return;
+  if (obj->prepareRx)
+    obj->prepareRx(obj);
   RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO | RCC_APB2Periph_GPIOB, ENABLE);
   RCC_APB1PeriphClockCmd(RCC_APB1Periph_I2C1, ENABLE);
   I2C_DeInit(I2C1);
@@ -193,4 +195,7 @@ void i2c_target_event(i2c_t *obj) {
     bus->DATAR = data;
   }
 }
+#else
+// Keep the low-level API linkable in controller-only builds.
+i2c_status_e i2c_slave_write(i2c_t *, uint8_t *, uint16_t) { return I2C_ERROR; }
 #endif
