@@ -1,7 +1,7 @@
 {
-    "description": "Core library for CH32duino",
-    "name": "framework-arduino-openwch-ch32",
+    "description": "CH32duino core, Deqing Sun's fork with CH572 and CH573",
+    "name": "framework-arduino-deqingsun-ch32",
     "system": "all",
-    "url": "https://github.com/openwch/arduino_core_ch32",
+    "url": "https://github.com/DeqingSun/arduino_core_ch32",
     "version": "0.0.0"
 }
