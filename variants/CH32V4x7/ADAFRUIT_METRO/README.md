@@ -32,7 +32,11 @@ directed, or remove the sketchbook TinyUSB installation to use the bundled copy.
 Release **3.7.7** predates CH32V4x7 support; until a newer release includes it,
 use the bundled default or a compatible upstream development version.
 
-The USER button is active low. A0 supports DAC output. Pin remapping is selected
+Both Metros have 12-bit DAC outputs on A0 (`PIN_DAC0`, PA4) and SCK
+(`PIN_DAC1`, PA5 on the SPI header). Leave SPI idle while using the second
+output. To release SCK before `SPI.begin()`, call `pinMode(PIN_DAC1, INPUT)`.
+
+The USER button is active low. Pin remapping is selected
 through the variant's peripheral tables; the header UART uses USART1's PB6/PB7
 remap. `Wire` uses the I3C hardware controller in legacy I2C mode on PB10/PB11.
 External I2C pull-ups are required; controller mode only. The default is the
