@@ -44,7 +44,7 @@ private:
       255;                                         ///< Slowest clock: HCLK/257.
   static constexpr uint32_t transferHz = 25000000; ///< Default-speed SD clock.
   static constexpr size_t maxBlocks = 64;          ///< Limit a burst to 32 KiB.
-  static constexpr size_t fifoWords = 8; ///< Words per half-FIFO service.
+  static constexpr size_t fifoWords = 8; ///< Words per bulk FIFO access.
   static constexpr uint32_t clockEnable = 1u << 8;    ///< CLKCR clock enable.
   static constexpr uint32_t staticFlags = 0x00c007ff; ///< ICR clearable flags.
   static constexpr uint32_t cardErrors = 0xfdffe008;  ///< R1 error/locked mask.

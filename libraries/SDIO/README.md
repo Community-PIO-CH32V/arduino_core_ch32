@@ -40,7 +40,9 @@ and `response()` provide command diagnostics. A failed data transfer requires
 
 Single-sector transfers use CMD17/CMD24. For consecutive sectors, the driver
 uses CMD18/CMD25 in bursts of up to 64 sectors (32 KiB) and ends each burst
-with CMD12. Larger requests are split automatically. For higher throughput,
+with CMD12. Larger requests are split automatically. Each burst gets a
+hardware timeout of 500 ms per sector. A separate 600 ms software timeout
+restarts after each sector passes through the FIFO. For higher throughput,
 read or write several KiB per SdFat call. The filesystem may split requests
 at cluster boundaries.
 

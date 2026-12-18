@@ -303,7 +303,11 @@ bool CH32SDIO::transferBlocks(Sector_t sector, uint8_t *data, size_t count,
   const uint32_t address = _highCapacity ? sector : sector * sectorBytes;
   SDIO->DCTRL = 0;
   SDIO->ICR = staticFlags;
-  SDIO->DTIMER = _clockHz / 2; // 500 ms hardware data timeout.
+  // Budget 500 ms per sector even if DTIMER counts down across the whole
+  // burst. transferData() still checks for stalled progress independently.
+  static_assert(maxBlocks <= UINT32_MAX / (transferHz / 2),
+                "SDIO burst timeout exceeds DTIMER");
+  SDIO->DTIMER = (_clockHz / 2) * count;
   SDIO->DLEN = bytes;
   // Arm reception before sending the read command. Start transmission only
   // after the card accepts the write command.
@@ -365,6 +369,7 @@ bool CH32SDIO::transferData(uint8_t *data, size_t bytes, bool write) {
   typedef uint32_t FifoWord __attribute__((__may_alias__));
   FifoWord scratch[fifoWords];
   static_assert(sectorBytes % sizeof(scratch) == 0, "Partial FIFO group");
+  const size_t tailBytes = write ? 0 : sizeof(scratch);
   const bool aligned = (uintptr_t)data % alignof(FifoWord) == 0;
   uint32_t start = millis();
   while (true) {
@@ -372,9 +377,8 @@ bool CH32SDIO::transferData(uint8_t *data, size_t bytes, bool write) {
     if (status & errors) {
       return fail(Data, status);
     }
-    if (bytes && (status & ready)) {
-      // Each half-FIFO event covers eight words, and every sector is
-      // an exact multiple of this group.
+    if (bytes > tailBytes && (status & ready)) {
+      // Service eight words at a time while the FIFO watermark is set.
       FifoWord *words = aligned ? (FifoWord *)data : scratch;
       if (write) {
         if (!aligned) {
@@ -394,6 +398,18 @@ bool CH32SDIO::transferData(uint8_t *data, size_t bytes, bool write) {
       data += sizeof(scratch);
       bytes -= sizeof(scratch);
       if (bytes % sectorBytes == 0) {
+        start = millis();
+      }
+      continue;
+    }
+    // The last group may never assert RXFIFOHF. Check each remaining word
+    // with RXDAVL, even after DATAEND, without reading past the buffer.
+    if (bytes && bytes <= tailBytes && (status & SDIO_FLAG_RXDAVL)) {
+      uint32_t word = SDIO->FIFO;
+      memcpy(data, &word, sizeof(word));
+      data += sizeof(word);
+      bytes -= sizeof(word);
+      if (!bytes) {
         start = millis();
       }
       continue;
