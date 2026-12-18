@@ -36,9 +36,9 @@
       #define  COM_STARTUP_FILE  "startup_ch32l103.S"   
 
   #elif defined(CH573)
-      #define  COM_STARTUP_FILE  "startup_ch573.S"
+      #define  COM_STARTUP_FILE  "startup_CH573.S"
   #elif defined(CH572)
-      #define  COM_STARTUP_FILE  "startup_ch572.S"
+      #define  COM_STARTUP_FILE  "startup_CH572.S"
   #else
     #error "Unknow chip!"
   #endif

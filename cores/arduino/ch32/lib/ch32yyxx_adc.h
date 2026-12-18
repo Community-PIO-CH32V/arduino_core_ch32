@@ -24,7 +24,7 @@
 #include "ch32l103_adc.h"
 
 #elif defined(CH573)
-#include "ch573_adc.h"
+#include "CH573_adc.h"
 
 #endif
 
