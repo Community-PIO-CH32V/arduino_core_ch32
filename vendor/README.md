@@ -12,7 +12,7 @@ kept as **WCH's files plus our patches**, the same way as in
 | tag + patches, applied | `system/<family>/` on the branch |
 
 Files of `system/<family>/` that the manifest doesn't list are the core's own
-(e.g. `LinkV002.ld`, the CH32V10x startup files).
+(e.g. CH32VM00X's `LinkV002.ld`).
 
 ## Commands
 

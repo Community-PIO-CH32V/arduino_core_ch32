@@ -35,6 +35,7 @@ Needs git and Python 3.8+. Upstream repositories are cloned without file
 contents into .cache/ and fetch only the files that are needed.
 """
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -50,10 +51,21 @@ CACHE = ROOT / ".cache" / "upstream"
 BINARY_SUFFIXES = {".a", ".o", ".bin", ".lib"}
 
 
+# Set by git for hooks and the like; they would point our commands (also those
+# in temporary repositories) at the caller's repository or index.
+GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                     "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX")
+
+
+def clean_env(extra=None):
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
+    env.update(extra or {})
+    return env
+
+
 def git(*args, cwd=ROOT, inp=None, env=None, check=True, retries=1):
     for attempt in range(retries):
-        r = subprocess.run(["git", *args], cwd=str(cwd), input=inp, capture_output=True,
-                           env={**os.environ, **(env or {})})
+        r = subprocess.run(["git", *args], cwd=str(cwd), input=inp, capture_output=True, env=clean_env(env))
         if r.returncode == 0 or not check:
             return r
         if attempt + 1 < retries:
@@ -88,6 +100,11 @@ def load_manifest():
     return json.loads(MANIFEST.read_text(encoding="utf-8"))
 
 
+def save_manifest(manifest):
+    with MANIFEST.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(manifest, indent=2) + "\n")
+
+
 def series_paths(entry):
     return [f["path"] for f in entry["files"]]
 
@@ -103,8 +120,21 @@ def upstream_repo(url: str) -> Path:
     return dest
 
 
+def ensure_commits(repo: Path, commits):
+    """A cached clone (or a CI cache restored from an older manifest) may not
+    have a newer commit yet: fetch it."""
+    missing = [c for c in set(commits) if git("cat-file", "-e", f"{c}^{{commit}}", cwd=repo,
+                                               env={"GIT_NO_LAZY_FETCH": "1"}, check=False).returncode]
+    if missing:
+        git("fetch", "-q", "--filter=blob:none", "--no-tags", "origin", cwd=repo, retries=3)
+        for c in missing:
+            if git("cat-file", "-e", f"{c}^{{commit}}", cwd=repo, env={"GIT_NO_LAZY_FETCH": "1"}, check=False).returncode:
+                git("fetch", "-q", "--filter=blob:none", "--no-tags", "origin", c, cwd=repo, retries=3)
+
+
 def fetch_blobs(repo: Path, specs):
     """Read <commit>:<path> objects, fetching all missing blobs in one go."""
+    ensure_commits(repo, [s.split(":", 1)[0] for s in specs])
     # Trees are present in a blobless clone, so paths resolve to blob ids locally.
     oids = []
     for spec in specs:
@@ -160,14 +190,33 @@ def tree_files(treeish: str, paths) -> dict:
     return out
 
 
+def fingerprint(entry) -> str:
+    """What a tag is built from. Kept in the tag, so a cached tag that no longer
+    matches the manifest (source or file list changed, same release name) is
+    rebuilt instead of trusted."""
+    data = json.dumps({"source": entry["source"], "files": entry["files"]}, sort_keys=True)
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()[:16]
+
+
+def tag_fingerprint(tag):
+    text = git("tag", "-l", "--format=%(contents)", tag).stdout.decode("utf-8", "replace")
+    for line in text.splitlines():
+        if line.startswith("Manifest: "):
+            return line.split(": ", 1)[1].strip()
+    return None
+
+
 def cmd_tag(args):
     manifest = load_manifest()
     for name in args.series:
         entry = manifest["series"][name]
         tag = entry["tag"]
-        if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", check=False).returncode == 0 and not args.force:
-            print(f"{tag} exists (use --force to recreate)")
-            continue
+        exists = git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", check=False).returncode == 0
+        if exists and not args.force:
+            if tag_fingerprint(tag) == fingerprint(entry):
+                print(f"{tag} exists (use --force to recreate)")
+                continue
+            print(f"{tag} doesn't match the manifest, rebuilding it")
         files = baseline_files(name, entry)
         tree = make_tree(files)
         src = entry["source"]
@@ -192,8 +241,8 @@ def cmd_tag(args):
                  "GIT_COMMITTER_NAME": "WCH SDK import", "GIT_COMMITTER_EMAIL": "noreply@wch.cn",
                  "GIT_COMMITTER_DATE": date}
         commit = git("commit-tree", tree, "-m", "\n".join(msg).strip() + "\n", env=ident).stdout.decode().strip()
-        git("tag", "-a", *(["-f"] if args.force else []), tag, commit,
-            "-m", f"{name}: {entry['package']} {entry['version']}", env=ident)
+        git("tag", "-a", "-f", tag, commit,
+            "-m", f"{name}: {entry['package']} {entry['version']}\n\nManifest: {fingerprint(entry)}", env=ident)
         print(f"{tag} -> {commit[:10]} ({len(files)} files)")
 
 
@@ -223,7 +272,9 @@ def run_patches(name, files: dict, reverse=False) -> dict:
             if r.returncode:
                 raise SystemExit(f"{p.relative_to(ROOT)} does not apply{' in reverse' if reverse else ''}:\n"
                                  f"{r.stderr.decode(errors='replace')}")
-        return {path: (tmp / path).read_bytes() for path in files if (tmp / path).exists()}
+        # Everything left, also files a patch creates (e.g. one WCH dropped that we keep).
+        return {f.relative_to(tmp).as_posix(): f.read_bytes()
+                for f in tmp.rglob("*") if f.is_file() and ".git" not in f.relative_to(tmp).parts}
 
 
 def ensure_tag(name, entry):
@@ -233,6 +284,9 @@ def ensure_tag(name, entry):
     if git("rev-parse", "-q", "--verify", f"refs/tags/{entry['tag']}", check=False).returncode:
         print(f"{name}: tag {entry['tag']} missing, building it from {entry['source'].get('repo', 'the manifest')}")
         cmd_tag(argparse.Namespace(series=[name], force=False))
+    elif tag_fingerprint(entry["tag"]) != fingerprint(entry):
+        print(f"{name}: tag {entry['tag']} doesn't match the manifest, rebuilding it")
+        cmd_tag(argparse.Namespace(series=[name], force=True))
 
 
 def expected(name, entry):
@@ -250,7 +304,7 @@ def cmd_check(args):
     for name in names:
         entry = manifest["series"][name]
         want = expected(name, entry)
-        diffs = [p for p in series_paths(entry)
+        diffs = [p for p in sorted(set(series_paths(entry)) | set(want))
                  if want.get(p) != (from_tree(p, (ROOT / p).read_bytes()) if (ROOT / p).exists() else None)]
         status = "ok" if not diffs else f"{len(diffs)} file(s) differ"
         print(f"{name:10} {entry['tag']:32} {len(patch_files(name)):2} patches  {status}")
@@ -265,9 +319,7 @@ def cmd_apply(args):
     manifest = load_manifest()
     for name in args.series:
         entry = manifest["series"][name]
-        for path, data in expected(name, entry).items():
-            (ROOT / path).parent.mkdir(parents=True, exist_ok=True)
-            (ROOT / path).write_bytes(data)
+        write_series(name, entry, series_paths(entry))
         print(f"{name}: {entry['tag']} + {len(patch_files(name))} patches written")
 
 
@@ -276,9 +328,13 @@ def cmd_record(args):
     entry = load_manifest()["series"][args.series]
     want = expected(args.series, entry)
     only = {Path(p).as_posix() for p in args.paths}
-    changed = {p: from_tree(p, (ROOT / p).read_bytes()) for p in series_paths(entry)
-               if (not only or p in only)
-               and (ROOT / p).exists() and from_tree(p, (ROOT / p).read_bytes()) != want.get(p)}
+    changed = {}  # path: new content, None = deleted
+    for p in sorted(set(series_paths(entry)) | set(want)):
+        if only and p not in only:
+            continue
+        now = from_tree(p, (ROOT / p).read_bytes()) if (ROOT / p).exists() else None
+        if now != want.get(p):
+            changed[p] = now
     if not changed:
         raise SystemExit(f"{args.series}: nothing differs from {entry['tag']} + patches")
     msg = Path(args.file).read_text(encoding="utf-8") if args.file else args.message
@@ -296,7 +352,11 @@ def cmd_record(args):
         git("add", "-A", cwd=tmp)
         git("commit", "-q", "-m", "base", cwd=tmp)
         for path, data in changed.items():
-            (tmp / path).write_bytes(data)
+            if data is None:
+                (tmp / path).unlink()
+            else:
+                (tmp / path).parent.mkdir(parents=True, exist_ok=True)
+                (tmp / path).write_bytes(data)
         git("add", "-A", cwd=tmp)
         git("commit", "-q", "-F", "-", cwd=tmp, inp=msg.encode("utf-8"))
         number = max((int(p.name[:4]) for p in patch_files(args.series) if p.name[:4].isdigit()), default=0) + 1
@@ -383,6 +443,12 @@ def write_series(name, entry, old_paths=()):
             (ROOT / path).unlink()
 
 
+def tree_state(paths):
+    """Hashes of the family's files in the tree, to notice edits during an update."""
+    return {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() if (ROOT / p).exists() else None
+            for p in sorted(paths)}
+
+
 def cmd_update(args):
     manifest = load_manifest()
     entry = manifest["series"][args.series]
@@ -390,40 +456,56 @@ def cmd_update(args):
         repo = Path(args.resume)
         if (repo / ".git" / "rebase-merge").exists() or (repo / ".git" / "rebase-apply").exists():
             raise SystemExit(f"{repo}: the rebase is not finished (resolve, 'git add', 'git rebase --continue')")
+        old_paths = json.loads((repo / ".git" / "old-paths.json").read_text())
+        if tree_state(old_paths) != json.loads((repo / ".git" / "tree-state.json").read_text()):
+            raise SystemExit(f"{args.series}: files under system/ changed since the update started; "
+                             f"they would be overwritten. Undo them (or record them after the update).")
         n = export_patches(args.series, repo, "new-release")
-        write_series(args.series, entry, json.loads((repo / ".git" / "old-paths.json").read_text()))
+        write_series(args.series, entry, old_paths)
         print(f"{args.series}: {n} patches exported from {repo}; run 'check {args.series}' and build")
         return
     src = entry["source"]
     if src["kind"] != "openwch":
         raise SystemExit(f"{args.series}: source kind {src['kind']!r} has no upstream history to update from")
+    if not args.commit or not args.version:
+        raise SystemExit("update needs <commit> and <version> (or --resume REPO)")
+    # The tree is rewritten from tag + patches at the end: edits that aren't
+    # patches yet would be lost.
+    old_entry = json.loads(json.dumps(entry))
+    old_paths = series_paths(old_entry)
+    want = expected(args.series, old_entry)
+    unrecorded = [p for p in sorted(set(old_paths) | set(want))
+                  if want.get(p) != (from_tree(p, (ROOT / p).read_bytes()) if (ROOT / p).exists() else None)]
+    if unrecorded:
+        raise SystemExit(f"{args.series}: files differ from {old_entry['tag']} + patches; save them with "
+                         f"'record' (or undo them) first:\n  " + "\n  ".join(unrecorded))
     up = upstream_repo(src["repo"])
     git("fetch", "-q", "--filter=blob:none", "origin", cwd=up, retries=3)
     commit = git("rev-parse", "--verify", f"{args.commit}^{{commit}}", cwd=up).stdout.decode().strip()
-    ensure_tag(args.series, entry)
-    old_entry = json.loads(json.dumps(entry))
-    old_paths = series_paths(old_entry)
     old_files = tree_files(old_entry["tag"], old_paths)
-    files, notes = new_file_list(entry, up, commit)
-    for n in notes:
-        print("  " + n)
-    entry.update(version=args.version, tag=f"wch/{args.series.lower()}/{args.version}", files=files)
-    entry["source"]["commit"] = commit
-    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
-    cmd_tag(argparse.Namespace(series=[args.series], force=args.force))
-    new_files = tree_files(entry["tag"], series_paths(entry))
 
+    # Replay the current patches first: nothing is changed if that fails.
     repo = Path(tempfile.mkdtemp(prefix=f"wch-{args.series}-"))
     scratch_repo(repo)
     (repo / ".git" / "old-paths.json").write_text(json.dumps(old_paths))
+    (repo / ".git" / "tree-state.json").write_text(json.dumps(tree_state(old_paths)))
     commit_files(repo, old_files, f"{old_entry['tag']}")
     git("tag", "old-release", cwd=repo)
     patches = patch_files(args.series)
     if patches:
         r = git("am", "-q", "--whitespace=nowarn", *map(str, patches), cwd=repo, check=False)
         if r.returncode:
-            raise SystemExit(f"patches do not apply to {old_entry['tag']} (run 'check' first):\n{r.stderr.decode()}")
+            raise SystemExit(f"patches do not apply to {old_entry['tag']}:\n{r.stderr.decode()}")
     git("branch", "patched", cwd=repo)
+
+    files, notes = new_file_list(entry, up, commit)
+    for n in notes:
+        print("  " + n)
+    entry.update(version=args.version, tag=f"wch/{args.series.lower()}/{args.version}", files=files)
+    entry["source"]["commit"] = commit
+    save_manifest(manifest)
+    cmd_tag(argparse.Namespace(series=[args.series], force=args.force))
+    new_files = tree_files(entry["tag"], series_paths(entry))
     git("checkout", "-q", "old-release", cwd=repo)
     commit_files(repo, new_files, entry["tag"])
     git("tag", "new-release", cwd=repo)
@@ -448,7 +530,7 @@ def cmd_diff(args):
     entry = load_manifest()["series"][args.series]
     ensure_tag(args.series, entry)
     sys.exit(subprocess.call(["git", "diff", "--ignore-cr-at-eol", entry["tag"], "--", *series_paths(entry)],
-                             cwd=str(ROOT)))
+                             cwd=str(ROOT), env=clean_env()))
 
 
 def main():
