@@ -18,7 +18,7 @@
   core also calls after every loop(). Event handlers run from there.
 */
 
-#if defined(CH32V20x_D8W)
+#if defined(CH32V20x_D8W) || defined(CH58x)
 
 #include "BLELocalDevice.h"
 #include "local/BLELocalAttribute.h"
@@ -41,16 +41,32 @@
 #ifndef ARDUINOBLE_TX_NUM_EVENT
 #define ARDUINOBLE_TX_NUM_EVENT 1
 #endif
+#ifndef ARDUINOBLE_SNV_NUM
+#define ARDUINOBLE_SNV_NUM 3
+#endif
+#if defined(CH58x)
+// bonding storage: 3 blocks of 256 bytes at the end of the 32 KB data flash
+// (an offset into it, as for EEPROM_READ). The EEPROM library uses its start.
+#ifndef ARDUINOBLE_SNV_ADDR
+#define ARDUINOBLE_SNV_ADDR (0x8000 - ARDUINOBLE_SNV_NUM * 256)
+#endif
+#else
 // bonding storage: 3 blocks of 256 bytes at the end of the 480 KB flash,
 // behind the 448 KB the linker uses for code
 #ifndef ARDUINOBLE_SNV_ADDR
 #define ARDUINOBLE_SNV_ADDR 0x08077C00
 #endif
-#ifndef ARDUINOBLE_SNV_NUM
-#define ARDUINOBLE_SNV_NUM 3
 #endif
-// -DARDUINOBLE_LSE: use a 32.768 kHz crystal on PC14/PC15 instead of the LSI
+// -DARDUINOBLE_LSE: use a 32.768 kHz crystal (CH32V208: PC14/PC15, CH58x:
+// PA10/PA11) instead of the LSI. WCH recommends it for the central role.
+#if defined(CH58x)
+// WCH's CLK_OSC32K: 0 = LSE, 1 = LSI at 32000 Hz
 #if defined(ARDUINOBLE_LSE)
+#define BLE_RTC_CLOCK 0
+#else
+#define BLE_RTC_CLOCK 1
+#endif
+#elif defined(ARDUINOBLE_LSE)
 #define BLE_CLOCK_FREQUENCY (32768 / 2)
 #define BLE_CLOCK_ACCURACY  50
 #else
@@ -82,6 +98,7 @@ enum {
 
 __attribute__((aligned(4))) static uint32_t bleHeap[ARDUINOBLE_MEMHEAP_SIZE / 4];
 
+#if defined(CH32V20x_D8W)
 extern "C" {
 uint32_t g_LLE_IRQLibHandlerLocation;  // used by ble_task_scheduler.o
 
@@ -91,6 +108,7 @@ uint32_t g_LLE_IRQLibHandlerLocation;  // used by ble_task_scheduler.o
 void LLE_IRQHandler(void);
 }
 __attribute__((used)) static void (*const bleKeepScheduler)(void) = LLE_IRQHandler;
+#endif
 
 static bool bleStarted = false;
 static bool bleRoleStarted = false;
@@ -120,6 +138,8 @@ static BLEDeviceEventHandler bleDeviceEventHandlers[BLEDeviceLastEvent];
 
 // all services added with BLE.addService(), registered ones have a GATT table
 static BLEPtrList<BLELocalService *> bleServices;
+
+#if defined(CH32V20x_D8W)
 
 /* hardware glue, from WCH's HAL (MCU.c, RTC.c) */
 
@@ -389,6 +409,116 @@ static bool bleLibInit(void) {
   return true;
 }
 
+#else  // CH58x
+
+/* hardware glue, from WCH's CH583 EVT V2.4 HAL (MCU.c, RTC.c). The library
+   installs the radio interrupts itself, in PFIC vector-table-free slots:
+   BB in slot 3 (BB_DevInit), LLE (IRQ 21) in slot 2 (BLE_IPCoreInit). The
+   core must leave those slots alone. */
+
+// the ROM wants a 4-byte aligned buffer, which MacAddr in bleConfig_t isn't:
+// a misaligned one resets the chip
+static void bleMacAddress(uint8_t *mac) {
+  uint32_t buf[2];
+  GetMACAddress(buf);
+  memcpy(mac, buf, 6);
+}
+
+// the RTC trigger/timer flags, as WCH's RTC.c (the TMOS timer uses the RTC)
+extern "C" void RTC_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast"), section(".highcode")));
+extern "C" void RTC_IRQHandler(void) {
+  R8_RTC_FLAG_CTRL = (RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR);
+}
+
+// bonding storage in the data flash, through the ISP ROM library
+static uint32_t bleReadFlash(uint32_t addr, uint32_t num, uint32_t *pBuf) {
+  EEPROM_READ(addr, pBuf, num * 4);
+  return 0;
+}
+
+static uint32_t bleWriteFlash(uint32_t addr, uint32_t num, uint32_t *pBuf) {
+  EEPROM_ERASE(addr, num * 4);
+  EEPROM_WRITE(addr, pBuf, num * 4);
+  return 0;
+}
+
+#if !defined(ARDUINOBLE_LSE)
+static void bleCalibrateLsi(void) {
+  Calibration_LSI(Level_64);
+}
+#endif
+
+// internal temperature: the stack recalibrates the RF on a change of > 7 degrees.
+// As WCH's HAL_GetInterTempValue(): restores the ADC, which analogRead() uses.
+static uint16_t bleTemperature(void) {
+  uint8_t tkey_cfg = R8_TKEY_CFG, sensor = R8_TEM_SENSOR;
+  uint8_t channel = R8_ADC_CHANNEL, config = R8_ADC_CFG;
+  ADC_InterTSSampInit();
+  R8_ADC_CONVERT |= RB_ADC_START;
+  while (R8_ADC_CONVERT & RB_ADC_START) {
+  }
+  uint16_t value = R16_ADC_DATA;
+  R8_TEM_SENSOR = sensor;
+  R8_ADC_CHANNEL = channel;
+  R8_ADC_CFG = config;
+  R8_TKEY_CFG = tkey_cfg;
+  return value;
+}
+
+// the TMOS timebase: the library runs the RTC from the 32 kHz clock itself
+static bool bleTimeInit(void) {
+#if defined(ARDUINOBLE_LSE)
+  sys_safe_access_enable();
+  R8_CK32K_CONFIG |= RB_CLK_OSC32K_XT | RB_CLK_INT32K_PON | RB_CLK_XT32K_PON;
+  sys_safe_access_disable();
+#else
+  sys_safe_access_enable();
+  R8_CK32K_CONFIG &= ~(RB_CLK_OSC32K_XT | RB_CLK_XT32K_PON);
+  sys_safe_access_disable();
+  sys_safe_access_enable();
+  R8_CK32K_CONFIG |= RB_CLK_INT32K_PON;
+  sys_safe_access_disable();
+  LSECFG_Current(LSE_RCur_100);
+  bleCalibrateLsi();
+#endif
+  RTC_InitTime(2020, 1, 1, 0, 0, 0);
+  return TMOS_TimerInit(0) == SUCCESS;
+}
+
+static bool bleLibInit(void) {
+  // the core's 60 MHz PLL runs from the 32 MHz crystal, which the radio needs
+
+  // the stack's random numbers: its own generator is predictable (BLERandom.cpp)
+  bleRandomInit();
+
+  bleConfig_t cfg;
+  memset(&cfg, 0, sizeof(cfg));
+  cfg.srandCB = bleRandomSeed;
+  cfg.MEMAddr = (uint32_t)bleHeap;
+  cfg.MEMLen = (uint32_t)sizeof(bleHeap);
+  cfg.BufMaxLen = ARDUINOBLE_BUFF_MAX_LEN;
+  cfg.BufNumber = ARDUINOBLE_BUFF_NUM;
+  cfg.TxNumEvent = ARDUINOBLE_TX_NUM_EVENT;
+  cfg.TxPower = bleTxPower;
+  cfg.SNVAddr = ARDUINOBLE_SNV_ADDR;
+  cfg.SNVBlock = 256;
+  cfg.SNVNum = ARDUINOBLE_SNV_NUM;
+  cfg.readFlashCB = bleReadFlash;
+  cfg.writeFlashCB = bleWriteFlash;
+  cfg.SelRTCClock = BLE_RTC_CLOCK;
+  // as on the CH32V208: one connection in each role (see there)
+  cfg.ConnectNumber = 2 | (1 << 2);
+  cfg.tsCB = bleTemperature;
+#if !defined(ARDUINOBLE_LSE)
+  cfg.rcCB = bleCalibrateLsi;
+#endif
+  bleMacAddress(cfg.MacAddr);
+
+  return BLE_LibInit(&cfg) == SUCCESS;
+}
+
+#endif  // CH58x
+
 /* connection */
 
 void bleStackDeviceEvent(BLEDeviceEvent event, const BLEDevice &device) {
@@ -643,6 +773,14 @@ static uint16_t bleProcessEvent(uint8_t taskId, uint16_t events) {
     BLE_RegInit();
 #if !defined(ARDUINOBLE_LSE)
     bleCalibrateLsi();
+#elif defined(CH58x)
+    // LSE drive current down to the rated current (WCH's HAL)
+    {
+      uint8_t x32Kpw = (R8_XT32K_TUNE & 0xfc) | 0x01;
+      sys_safe_access_enable();
+      R8_XT32K_TUNE = x32Kpw;
+      sys_safe_access_disable();
+    }
 #endif
     tmos_start_task(bleTaskId, EVT_CALIBRATION, MS1_TO_SYSTEM_TIME(BLE_CALIBRATION_PERIOD_MS));
     return events ^ EVT_CALIBRATION;
@@ -1105,7 +1243,11 @@ String BLELocalDevice::address() const {
   if (bleStarted) {
     GAPRole_GetParameter(GAPROLE_BD_ADDR, address);
   } else {
+#if defined(CH58x)
+    bleMacAddress(address);
+#else
     FLASH_GetMACAddress(address);
+#endif
   }
   return bleStackFormatAddress(address);
 }
@@ -1314,12 +1456,23 @@ void BLELocalDevice::setTxPower(int dBm) {
     int8_t dBm;
     uint8_t level;
   } levels[] = {
+#if defined(CH58x)
+    // the levels of CH58xBLE_LIB.h: +6 to -16 dBm
+    {6, LL_TX_POWEER_6_DBM},   {5, LL_TX_POWEER_5_DBM},   {4, LL_TX_POWEER_4_DBM},
+    {3, LL_TX_POWEER_3_DBM},   {2, LL_TX_POWEER_2_DBM},   {1, LL_TX_POWEER_1_DBM},
+    {0, LL_TX_POWEER_0_DBM},   {-1, LL_TX_POWEER_MINUS_1_DBM}, {-3, LL_TX_POWEER_MINUS_3_DBM},
+    {-5, LL_TX_POWEER_MINUS_5_DBM}, {-8, LL_TX_POWEER_MINUS_8_DBM}, {-12, LL_TX_POWEER_MINUS_12_DBM},
+    {-16, LL_TX_POWEER_MINUS_16_DBM},
+  };
+  uint8_t level = LL_TX_POWEER_MINUS_16_DBM;
+#else
     {7, LL_TX_POWEER_7_DBM},   {6, LL_TX_POWEER_6_DBM},   {5, LL_TX_POWEER_5_DBM},
     {4, LL_TX_POWEER_4_DBM},   {3, LL_TX_POWEER_3_DBM},   {2, LL_TX_POWEER_2_DBM},
     {1, LL_TX_POWEER_1_DBM},   {0, LL_TX_POWEER_0_DBM},   {-3, LL_TX_POWEER_MINUS_3_DBM},
     {-5, LL_TX_POWEER_MINUS_5_DBM}, {-10, LL_TX_POWEER_MINUS_10_DBM}, {-18, LL_TX_POWEER_MINUS_18_DBM},
   };
   uint8_t level = LL_TX_POWEER_MINUS_18_DBM;
+#endif
   for (unsigned int i = 0; i < sizeof(levels) / sizeof(levels[0]); i++) {
     if (dBm >= levels[i].dBm) {
       level = levels[i].level;
@@ -1340,4 +1493,4 @@ extern "C" void CH32_BLE_Task(void) {
 static BLELocalDevice bleLocalDevice;
 BLELocalDevice &BLE = bleLocalDevice;
 
-#endif  // CH32V20x_D8W
+#endif  // CH32V20x_D8W || CH58x

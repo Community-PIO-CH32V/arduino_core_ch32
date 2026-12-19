@@ -18,8 +18,8 @@
 #ifndef _ARDUINO_BLE_H_
 #define _ARDUINO_BLE_H_
 
-#if !defined(CH32V20x_D8W)
-#error "ArduinoBLE: only the CH32V208 has a BLE radio. Select a CH32V208 board."
+#if !defined(CH32V20x_D8W) && !defined(CH58x)
+#error "ArduinoBLE: only the CH32V208 and the CH582/CH583 have a BLE radio. Select one of those boards."
 #endif
 
 #include "BLELocalDevice.h"

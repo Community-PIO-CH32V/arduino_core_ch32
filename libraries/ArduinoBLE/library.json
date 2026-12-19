@@ -1,12 +1,12 @@
 {
   "name": "ArduinoBLE",
   "version": "0.1.0",
-  "description": "ArduinoBLE-compatible Bluetooth Low Energy library for the CH32V208, on top of WCH's BLE stack (libwchble V1.4)",
-  "keywords": "ble, bluetooth, ch32v208",
+  "description": "ArduinoBLE-compatible Bluetooth Low Energy library for the CH32V208 and CH582/CH583, on top of WCH's BLE stacks (libwchble V1.4, LIBCH58xBLE V2.1)",
+  "keywords": "ble, bluetooth, ch32v208, ch582, ch583",
   "frameworks": "arduino",
   "platforms": "ch32v",
   "build": {
-    "flags": ["-Lsrc/QingKe-V4C", "-lwchble"],
+    "extraScript": "link_ble_lib.py",
     "libArchive": false
   }
 }

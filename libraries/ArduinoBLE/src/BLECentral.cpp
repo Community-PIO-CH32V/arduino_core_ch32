@@ -9,7 +9,7 @@
   used inside the event handlers (the stack is busy then).
 */
 
-#if defined(CH32V20x_D8W)
+#if defined(CH32V20x_D8W) || defined(CH58x)
 
 #include "BLELocalDevice.h"
 #include "BLEUuid.h"
@@ -1075,4 +1075,4 @@ void BLELocalDevice::setTimeout(unsigned long timeout) {
   bleClientTimeout = timeout;
 }
 
-#endif  // CH32V20x_D8W
+#endif  // CH32V20x_D8W || CH58x

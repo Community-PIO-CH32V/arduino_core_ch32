@@ -7,7 +7,13 @@
 #ifndef _BLE_STACK_WCH_H_
 #define _BLE_STACK_WCH_H_
 
+#if defined(CH58x)
+// WCH's CH58x stack (CH583EVT V2.4, LIBCH58xBLE V2.1): the same host stack and
+// API as libwchble, with CH5xx hardware fields in bleConfig_t
+#include "wch/CH58xBLE_LIB.h"
+#else
 #include "wch/wchble.h"
+#endif
 
 /* BLELocalDevice.cpp */
 

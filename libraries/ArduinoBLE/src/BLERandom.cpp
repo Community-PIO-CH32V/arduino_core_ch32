@@ -30,7 +30,7 @@
     passkeys.
 */
 
-#if defined(CH32V20x_D8W)
+#if defined(CH32V20x_D8W) || defined(CH58x)
 
 #include <Arduino.h>
 #include <string.h>
@@ -100,6 +100,53 @@ static uint32_t bleRandomTake(void) {
   return word;
 }
 
+#if defined(CH58x)
+// samples of the oscillator calibration counter: system clock cycles over two
+// LSI cycles, about 3750 at 60 MHz (the first two values are stale)
+static void bleRandomSample(uint16_t *samples, int count) {
+  bool lsiOff = !(R8_CK32K_CONFIG & RB_CLK_INT32K_PON);  // with the LSE
+  if (lsiOff) {
+    sys_safe_access_enable();
+    R8_CK32K_CONFIG |= RB_CLK_INT32K_PON;
+    sys_safe_access_disable();
+    delayMicroseconds(200);
+  }
+  uint8_t ctrl = R8_OSC_CAL_CTRL;
+  sys_safe_access_enable();
+  R8_OSC_CAL_CTRL = (ctrl & ~(RB_OSC_CNT_TOTAL | RB_OSC_CAL_IE | RB_OSC_CNT_EN)) | 1;  // 2 cycles
+  sys_safe_access_disable();
+  for (int i = -2; i < count; i++) {
+    sys_safe_access_enable();
+    R8_OSC_CAL_CTRL |= RB_OSC_CNT_EN;
+    R16_OSC_CAL_CNT |= RB_OSC_CAL_OV_CLR | RB_OSC_CAL_IF;
+    sys_safe_access_disable();
+    while (!(R8_OSC_CAL_CTRL & RB_OSC_CNT_HALT)) {
+    }
+    if (i >= 0) {
+      samples[i] = R16_OSC_CAL_CNT & RB_OSC_CAL_CNT;
+    }
+    sys_safe_access_enable();
+    R8_OSC_CAL_CTRL &= ~RB_OSC_CNT_EN;
+    sys_safe_access_disable();
+  }
+  sys_safe_access_enable();
+  R8_OSC_CAL_CTRL = ctrl;
+  sys_safe_access_disable();
+  if (lsiOff) {
+    sys_safe_access_enable();
+    R8_CK32K_CONFIG &= ~RB_CLK_INT32K_PON;
+    sys_safe_access_disable();
+  }
+}
+
+// differs per chip
+static void bleUniqueId(uint32_t id[3]) {
+  uint8_t uid[8] __attribute__((aligned(4)));
+  FLASH_EEPROM_CMD(CMD_GET_UNIQUE_ID, 0, uid, 0);
+  memcpy(id, uid, 8);
+  id[2] = (uint32_t)SysTick->CNT;
+}
+#else
 // samples of the LSI calibration counter (the first two values are stale)
 static void bleRandomSample(uint16_t *samples, int count) {
   bool lsiOff = RCC_GetFlagStatus(RCC_FLAG_LSIRDY) == RESET;  // with the LSE, or before the RTC runs
@@ -128,6 +175,12 @@ static void bleRandomSample(uint16_t *samples, int count) {
   }
 }
 
+// differs per chip
+static void bleUniqueId(uint32_t id[3]) {
+  memcpy(id, (const void *)0x1FFFF7E8, 12);
+}
+#endif
+
 // 128 samples, 2 bits each: 256 bits
 #define ENTROPY_SAMPLES 128
 
@@ -137,8 +190,8 @@ static void bleRandomSample(uint16_t *samples, int count) {
 static void bleRandomStir(void) {
   uint32_t input[ENTROPY_SAMPLES / 2 + 3 + 1];
   bleRandomSample((uint16_t *)input, ENTROPY_SAMPLES);
-  memcpy(&input[ENTROPY_SAMPLES / 2], (const void *)0x1FFFF7E8, 12);  // unique ID: differs per chip
-  input[ENTROPY_SAMPLES / 2 + 3] = SysTick->CNT;
+  bleUniqueId(&input[ENTROPY_SAMPLES / 2]);
+  input[ENTROPY_SAMPLES / 2 + 3] = (uint32_t)SysTick->CNT;
   uint32_t key[8], block[16];
   uint32_t gintenr = bleIrqOff();
   memcpy(key, bleRandomKey, sizeof(key));
@@ -156,6 +209,11 @@ static void bleRandomStir(void) {
   memset(input, 0, sizeof(input));
   memset(key, 0, sizeof(key));
   memset(block, 0, sizeof(block));
+}
+
+// raw samples, to check the entropy source on new hardware
+void bleRandomRawSamples(uint16_t *samples, int count) {
+  bleRandomSample(samples, count);
 }
 
 void bleRandomInit(void) {
