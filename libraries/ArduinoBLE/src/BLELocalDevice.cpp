@@ -302,8 +302,14 @@ static bool bleTimeInit(void) {
 static bool bleClockFromHse(void) {
   if (RCC_GetFlagStatus(RCC_FLAG_HSERDY) == RESET) {
     RCC_HSEConfig(RCC_HSE_ON);
-    if (RCC_WaitForHSEStartUp() != READY) {
-      return false;
+    // not RCC_WaitForHSEStartUp(): its 4096 polls take ~0.3 ms at 144 MHz, the
+    // 32 MHz crystal of the CH32V208W-R0 board needs ~1.1 ms
+    uint32_t start = micros();
+    while (RCC_GetFlagStatus(RCC_FLAG_HSERDY) == RESET) {
+      if (micros() - start > 50000) {
+        RCC_HSEConfig(RCC_HSE_OFF);
+        return false;
+      }
     }
   }
   uint32_t cfgr0 = RCC->CFGR0;
