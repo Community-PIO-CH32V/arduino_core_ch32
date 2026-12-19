@@ -15,6 +15,8 @@
 #include "PinAF_ch32yyxx.h"
 #include "wiring_time.h"
 
+#if !defined(CH5XX)  /* the CH5xx: analog_ch5xx.c */
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -848,3 +850,4 @@ void pwm_stop(PinName pin)
 }
 #endif
 
+#endif /* !CH5XX */

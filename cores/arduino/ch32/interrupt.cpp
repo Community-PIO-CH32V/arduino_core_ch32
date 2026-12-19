@@ -2,7 +2,122 @@
 #include "interrupt.h"
 #include "ch32yyxx_exti.h"
 
-#if !defined(EXTI_MODULE_DISABLED)
+#if !defined(EXTI_MODULE_DISABLED) && defined(CH5XX)
+/* CH5xx: an interrupt per pin in the port (PA0-15, PB0-15, PB22/PB23 as
+   bits 8/9 with RB_PIN_INTX), one IRQ per port. Edge or level; the
+   direction/level is the pin's OUT bit (0 = falling/low, 1 = rising/high).
+   No both-edges mode: for CHANGE the handler flips the direction after
+   each edge. */
+#define CH5XX_INT_PINS 16
+
+typedef struct {
+  void (*callback)(void);
+  bool change;
+} ch5xx_pin_irq_t;
+
+static ch5xx_pin_irq_t ch5xx_irq[2][CH5XX_INT_PINS];
+
+static inline volatile uint16_t *int_en(int p)   { return p ? &R16_PB_INT_EN : &R16_PA_INT_EN; }
+static inline volatile uint16_t *int_mode(int p) { return p ? &R16_PB_INT_MODE : &R16_PA_INT_MODE; }
+static inline volatile uint16_t *int_if(int p)   { return p ? &R16_PB_INT_IF : &R16_PA_INT_IF; }
+
+/* port pin mask -> interrupt bit (PB22/PB23 -> bits 8/9), 0 if none */
+static uint16_t int_bit(int p, uint32_t pin)
+{
+  if (pin & 0xFFFF) {
+    return (uint16_t)pin;
+  }
+  if (p == 1 && (pin & (GPIO_Pin_22 | GPIO_Pin_23))) {
+    return (uint16_t)(pin >> 14);
+  }
+  return 0;
+}
+
+void ch32_interrupt_enable(GPIO_TypeDef *port, GPIOMode_TypeDef io_mode, uint32_t pin, void (*callback)(void),
+                           EXTIMode_TypeDef it_mode, EXTITrigger_TypeDef trigger_mode)
+{
+  (void)it_mode;
+  int p = (port == GPIOB);
+  uint16_t bit = int_bit(p, pin);
+  if (!bit) {
+    return;  /* PB16-PB21: no interrupt */
+  }
+  int id = __builtin_ctz(bit);
+  if (p == 1 && (pin & (GPIO_Pin_22 | GPIO_Pin_23))) {
+    R16_PIN_ALTERNATE |= RB_PIN_INTX;
+  }
+
+  *int_en(p) &= ~bit;
+  port->DIR &= ~pin;
+  port->PU = (io_mode == GPIO_Mode_IPU) ? (port->PU | pin) : (port->PU & ~pin);
+  port->PD_DRV = (io_mode == GPIO_Mode_IPD) ? (port->PD_DRV | pin) : (port->PD_DRV & ~pin);
+
+  ch5xx_irq[p][id].callback = callback;
+  ch5xx_irq[p][id].change = (trigger_mode == EXTI_Trigger_Rising_Falling);
+  bool rising = (trigger_mode == EXTI_Trigger_Rising) ||
+                (trigger_mode == EXTI_Trigger_Rising_Falling && !(port->PIN & pin));
+  if (rising) {
+    port->OUT |= pin;
+  } else {
+    port->CLR = pin;
+  }
+  *int_mode(p) |= bit;  /* edge */
+  *int_if(p) = bit;
+  *int_en(p) |= bit;
+  NVIC_SetPriority(p ? GPIO_B_IRQn : GPIO_A_IRQn, EXTI_IRQ_PRIO);
+  NVIC_EnableIRQ(p ? GPIO_B_IRQn : GPIO_A_IRQn);
+}
+
+void ch32_interrupt_disable(GPIO_TypeDef *port, uint32_t pin)
+{
+  int p = (port == GPIOB);
+  uint16_t bit = int_bit(p, pin);
+  if (!bit) {
+    return;
+  }
+  *int_en(p) &= ~bit;
+  *int_if(p) = bit;
+  ch5xx_irq[p][__builtin_ctz(bit)].callback = NULL;
+}
+
+static void ch5xx_port_irq(int p)
+{
+  GPIO_TypeDef *port = p ? GPIOB : GPIOA;
+  uint16_t flags = *int_if(p) & *int_en(p);
+  *int_if(p) = flags;
+  while (flags) {
+    int id = __builtin_ctz(flags);
+    flags &= flags - 1;
+    if (ch5xx_irq[p][id].change) {
+      /* the pin of this bit: PB8/PB9 or PB22/PB23 */
+      uint32_t pin = (p == 1 && (id == 8 || id == 9) && (R16_PIN_ALTERNATE & RB_PIN_INTX)) ? (1UL << (id + 14))
+                                                                                             : (1UL << id);
+      if (port->OUT & pin) {
+        port->CLR = pin;
+      } else {
+        port->OUT |= pin;
+      }
+    }
+    if (ch5xx_irq[p][id].callback) {
+      ch5xx_irq[p][id].callback();
+    }
+  }
+}
+
+extern "C" {
+void GPIOA_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+void GPIOA_IRQHandler(void)
+{
+  ch5xx_port_irq(0);
+}
+void GPIOB_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+void GPIOB_IRQHandler(void)
+{
+  ch5xx_port_irq(1);
+}
+}
+
+#elif !defined(EXTI_MODULE_DISABLED)
 
 /*As we can have only one interrupt/pin id, don't need to get the port info*/
 typedef struct {

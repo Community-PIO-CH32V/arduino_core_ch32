@@ -343,6 +343,13 @@ void uart_deinit(serial_t *obj)
     return;
   }
 
+#if defined(CH5XX)
+  /* the CH5xx have no peripheral reset/clock bits: software-reset the
+     UART (this also releases the TX pin) */
+  NVIC_DisableIRQ(obj->irq);
+  ((USART_TypeDef *)obj->uart)->IER = RB_IER_RESET;
+#endif
+
   /* Reset UART and disable clock */
   switch (obj->index) 
   {

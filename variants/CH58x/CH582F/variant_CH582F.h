@@ -13,12 +13,12 @@
 #pragma once
 
 /* ENABLE Peripherals */
-// #define                         ADC_MODULE_ENABLED
-// #define                         UART_MODULE_ENABLED
+#define                         ADC_MODULE_ENABLED
+#define                         UART_MODULE_ENABLED
 // #define                         SPI_MODULE_ENABLED  
 // #define                         I2C_MODULE_ENABLED
 // #define                         TIM_MODULE_ENABLED
-#define                         EXTI_MODULE_DISABLED
+
 
 /* CH582F Pins (CH583 datasheet) */
 #define PA4                     PIN_A0
@@ -102,21 +102,34 @@
 
 
 // UART Definitions
-#ifndef SERIAL_UART_INSTANCE
-  #define SERIAL_UART_INSTANCE  4
-  #define HAVE_HWSERIAL1
-  #define HAVE_HWSERIAL2
-  #define HAVE_HWSERIAL3
-  #define HAVE_HWSERIAL4
+// Serial1..4 = the chip's UART0..3 (the PinMaps name them USART1..4)
+//    RX: PB4=RX0, PA8=RX1, PA4=RX3
+//    TX: PB7=TX0, PA9=TX1, PA5=TX3
+// UART2 isn't bonded out on the QFN28 (PA6/PA7 missing, the datasheet
+// pinout has no TXD2_/RXD2_ on PB22/PB23), so there is no Serial3.
+// Default: UART1 on PA9/PA8, WCH's debug UART on the EVT boards.
+#ifndef BOARD_DEFAULT_SERIAL
+  #define BOARD_DEFAULT_SERIAL 2
 #endif
-// Default pin used for generic 'Serial' instance
-// Mandatory for Firmata
-// USE UART1 as it is available on all packages
-#ifndef PIN_SERIAL_RX
-  #define PIN_SERIAL_RX         PA8
+
+// Default pins for each hardware serial port.
+#ifndef PIN_SERIAL1_RX
+  #define PIN_SERIAL1_RX     PB4
 #endif
-#ifndef PIN_SERIAL_TX
-  #define PIN_SERIAL_TX         PA9
+#ifndef PIN_SERIAL1_TX
+  #define PIN_SERIAL1_TX     PB7
+#endif
+#ifndef PIN_SERIAL2_RX
+  #define PIN_SERIAL2_RX     PA8
+#endif
+#ifndef PIN_SERIAL2_TX
+  #define PIN_SERIAL2_TX     PA9
+#endif
+#ifndef PIN_SERIAL4_RX
+  #define PIN_SERIAL4_RX     PA4
+#endif
+#ifndef PIN_SERIAL4_TX
+  #define PIN_SERIAL4_TX     PA5
 #endif
 
 /*----------------------------------------------------------------------------
