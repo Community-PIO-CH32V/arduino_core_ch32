@@ -90,7 +90,8 @@ uint16_t adc_read_value(PinName pin, uint32_t resolution)
 /* analogWrite on the CH5xx (the CH32 path needs HardwareTimer):
    - PWM4..PWM11: 8-bit PWM unit, one clock divider for all channels,
      255 clocks per cycle so that 255 is fully on: Fsys / div / 255
-     (60 MHz: 920 Hz .. 235 kHz)
+     (div 1..256: 60 MHz: 920 Hz .. 235 kHz; at 80 MHz the lowest is
+     1.23 kHz, so the default 1 kHz gives 1.23 kHz there)
    - TMR0..TMR3: 26-bit PWM, own frequency and full resolution */
 typedef struct {
   PinName pin;

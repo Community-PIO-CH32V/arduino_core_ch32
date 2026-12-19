@@ -124,11 +124,25 @@
 #ifndef PIN_SERIAL1_TX
   #define PIN_SERIAL1_TX     PB7
 #endif
+// remapped: Serial1_2 = UART0 on PA14/PA15, Serial2_2 = UART1 on PB13/PB12
+// (IDE menu, or -DSERIAL_UART_PINMAP=2)
+#ifndef PIN_SERIAL1_2_RX
+  #define PIN_SERIAL1_2_RX   PA15
+#endif
+#ifndef PIN_SERIAL1_2_TX
+  #define PIN_SERIAL1_2_TX   PA14
+#endif
 #ifndef PIN_SERIAL2_RX
   #define PIN_SERIAL2_RX     PA8
 #endif
 #ifndef PIN_SERIAL2_TX
   #define PIN_SERIAL2_TX     PA9
+#endif
+#ifndef PIN_SERIAL2_2_RX
+  #define PIN_SERIAL2_2_RX   PB12
+#endif
+#ifndef PIN_SERIAL2_2_TX
+  #define PIN_SERIAL2_2_TX   PB13
 #endif
 #ifndef PIN_SERIAL3_RX
   #define PIN_SERIAL3_RX     PB22

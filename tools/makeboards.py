@@ -23,6 +23,7 @@ mcu_list = {
     'QingKe-V4C': {'march': 'rv32imacxw', 'mabi': 'ilp32', 'ch_extra_lib': '-lprintf'},
     'QingKe-V4F': {'march': 'rv32imafcxw', 'mabi': 'ilp32f', 'ch_extra_lib': '-lprintfloat'},
     'QingKe-V3V': {'march': 'rv32imac', 'mabi': 'ilp32', 'ch_extra_lib': ''},
+    'QingKe-V4A': {'march': 'rv32imac', 'mabi': 'ilp32', 'ch_extra_lib': ''},
 }
 
 usb_list = {
@@ -37,6 +38,10 @@ usb_list = {
     'usbcdc': {
         'name': 'USB CDC Serial for CH32X033/35 (TODO)',
         'usb_flags': '-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_FSDEV=1 "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"'
+    },
+    'tinyusb_usb': {
+        'name': 'Adafruit TinyUSB',
+        'usb_flags': '-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_USBFS=1 "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"'
     },
     'tinyusb_usbhs': {
         'name': 'Adafruit TinyUSB with USBHS',
@@ -73,6 +78,11 @@ def uart1_pinmaps(*pinmaps):
 #   peripherals: label of "SPI enabled" in the peripheral menus (series without: no menus)
 #   usb:         USB menu entries (usb_list)
 #   hsi, hse:    clock menu entries in MHz; 0 is plain HSI/HSE
+#   pll:         CH5xx (BLE chips): clock menu entries in MHz, PLL on the 32 MHz
+#                crystal (hw_config.c), the first one is the default
+#   ch5xx:       CH5xx (BLE chips): name of the flash ROM library in WCH's SDK (its
+#                other layout: RVMSIS, StdPeriphDriver); the ISP bootloader is entered by the
+#                1200 baud touch of the sketch's USB serial (TinyUSB), or by BOOT
 board_list = {
     'CH32V00x_EVT': {
         'series': 'CH32V00x',
@@ -190,6 +200,29 @@ board_list = {
         'hsi': [96, 72, 56, 48, 0, 'HSI_LP'],
         'hse': [96, 72, 56, 48, 0],
     },
+    'CH58x_EVT': {
+        'series': 'CH58x',
+        'board_name': 'CH58x (BLE)',
+        'pnums': {
+            # WeAct CH582F core board and others with the QFN28 package
+            'CH582F': {'label': 'CH582F QFN28', 'flash': 458752, 'ram': 32768, 'mcu': 'QingKe-V4A',
+                       'chip': 'CH582', 'node': 'NODE_CH582F'},
+        },
+        # UART0-3 = Serial1-4; Serial2 (UART1 on PA9/PA8) is the board default
+        'serial': [
+            ('serial1', 'Serial=Serial1 (TX/RX=PB7/PB4)', '-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=-1'),
+            ('serial1_2', 'Serial=Serial1_2 (TX/RX=PA14/PA15)', '-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=2'),
+            ('serial2', 'Serial=Serial2 (TX/RX=PA9/PA8)', '-DSERIAL_UART_INSTANCE=2 -DSERIAL_UART_PINMAP=-1'),
+            ('serial2_2', 'Serial=Serial2_2 (TX/RX=PB13/PB12)', '-DSERIAL_UART_INSTANCE=2 -DSERIAL_UART_PINMAP=2'),
+            ('serial3', 'Serial=Serial3 (TX/RX=PB23/PB22, PB23 is RST# if enabled)',
+             '-DSERIAL_UART_INSTANCE=3 -DSERIAL_UART_PINMAP=-1'),
+            ('serial4', 'Serial=Serial4 (TX/RX=PA5/PA4)', '-DSERIAL_UART_INSTANCE=4 -DSERIAL_UART_PINMAP=-1'),
+            ('serialMulti', 'Multiple (Serial1-Serial4)', '-DSERIAL_UART_ENABLE_ALL=1'),
+        ],
+        'usb': ['tinyusb_usb'],
+        'pll': [60, 80, 48, 40, 32, 24],
+        'ch5xx': 'ISP583',
+    },
 }
 
 # Boards with a TinyUF2 bootloader and one variant for all boards, no EVT menus
@@ -267,8 +300,16 @@ def pnum(name, s):
             f'{menu}.build.mabi={mcu["mabi"]}',
             f'{menu}.build.math_lib_gcc=-lm',
             f'{menu}.build.IQ_math_RV32=',
-            f'{menu}.build.ch_extra_lib={mcu["ch_extra_lib"]}',
         ]
+        if s.get('ch5xx'):
+            # the flash/EEPROM ROM library of WCH's SDK (libISP583.a, ...)
+            driver = f'{{build.system.path}}/{s["series"]}/SRC/StdPeriphDriver'
+            lines += [f'{menu}.build.ch_extra_lib=' + ' '.join(
+                          x for x in (f'"-L{driver}"', f'-l{s["ch5xx"]}', mcu['ch_extra_lib']) if x),
+                      f'{menu}.build.extra_flags=-DCH5XX "-I{{build.system.path}}/{s["series"]}/SRC/RVMSIS" '
+                      f'"-I{driver}/inc" "-I{driver}"']
+        else:
+            lines.append(f'{menu}.build.ch_extra_lib={mcu["ch_extra_lib"]}')
         if 'ldscript' in p:
             lines.append(f'{menu}.build.ldscript={p["ldscript"]}')
         if 'peripherals' in s:
@@ -320,15 +361,33 @@ def usb(name, s):
     if 'usb' not in s:
         return []
     menu = f'{name}.menu.usb'
-    lines = ['# USB support', f'{menu}.none=None', f'{menu}.none.build.usb_flags=']
-    for u in s['usb']:
-        lines += [f'{menu}.{u}={usb_list[u]["name"]}',
-                  f'{menu}.{u}.build.usb_flags={usb_list[u]["usb_flags"]}']
-    return lines
+    entries = [[f'{menu}.{u}={usb_list[u]["name"]}', f'{menu}.{u}.build.usb_flags={usb_list[u]["usb_flags"]}']
+               for u in s['usb']]
+    none = [f'{menu}.none=None', f'{menu}.none.build.usb_flags=']
+    # CH5xx: USB by default, its serial also starts the bootloader for uploads
+    entries = entries + [none] if s.get('ch5xx') else [none] + entries
+    return ['# USB support'] + [line for e in entries for line in e]
 
 
 def upload(name, s):
     menu = f'{name}.menu.upload_method'
+    if s.get('ch5xx'):
+        isp = f'{menu}.ispMethod'
+        return ['# Upload menu',
+                f'{isp}=WCH-ISP (USB bootloader)',
+                f'{isp}.upload.protocol=',
+                f'{isp}.upload.options=',
+                f'{isp}.upload.tool=wchisp',
+                f'{isp}.upload.tool.default=wchisp',
+                # the sketch's USB serial at 1200 baud starts the bootloader;
+                # without one, hold BOOT while plugging in: wchisp waits 10 s
+                f'{isp}.upload.use_1200bps_touch=true',
+                f'{isp}.upload.wait_for_upload_port=false',
+                f'{isp}.upload.wchisp_flags=-r 10',
+                f'{menu}.swdMethod=WCH-SWD',
+                f'{menu}.swdMethod.upload.protocol=',
+                f'{menu}.swdMethod.upload.options=',
+                f'{menu}.swdMethod.upload.tool=WCH_linkE']
     return ['# Upload menu',
             f'{menu}.swdMethod=WCH-SWD',
             f'{menu}.swdMethod.upload.protocol=',
@@ -343,6 +402,10 @@ def upload(name, s):
 def clock(name, s):
     menu = f'{name}.menu.clock'
     lines = ['# Clock Select']
+    for f in s.get('pll', []):
+        hz = f * 1000000
+        lines += [f'{menu}.{f}MHz_PLL={f} MHz (PLL, 32 MHz crystal)',
+                  f'{menu}.{f}MHz_PLL.build.flags.clock=-DF_CPU={hz} -DFREQ_SYS={hz}']
     for src, label in (('HSI', 'Internal'), ('HSE', 'External')):
         for f in s.get(src.lower(), []):
             if f == 0:

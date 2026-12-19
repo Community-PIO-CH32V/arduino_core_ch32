@@ -45,16 +45,31 @@ void systick_init(void)
   */
 
 #if defined(CH5XX)
-/* No SystemInit() in WCH's CH5xx startup: the core sets the clock here.
-   60 MHz from the PLL on the 32 MHz crystal, which the BLE radio needs
-   anyway (FREQ_SYS/F_CPU in the build say the same). */
+/* No SystemInit() in WCH's CH5xx startup: the core sets the clock here,
+   from the PLL on the 32 MHz crystal (the BLE radio needs the crystal, USB
+   the PLL). FREQ_SYS (= F_CPU) selects it, 60 MHz as in WCH's EVT. */
+#if FREQ_SYS == 80000000 && defined(CH58x)
+  #define CH5XX_CLK_SOURCE CLK_SOURCE_PLL_80MHz
+#elif FREQ_SYS == 60000000
+  #define CH5XX_CLK_SOURCE CLK_SOURCE_PLL_60MHz
+#elif FREQ_SYS == 48000000
+  #define CH5XX_CLK_SOURCE CLK_SOURCE_PLL_48MHz
+#elif FREQ_SYS == 40000000
+  #define CH5XX_CLK_SOURCE CLK_SOURCE_PLL_40MHz
+#elif FREQ_SYS == 32000000
+  #define CH5XX_CLK_SOURCE CLK_SOURCE_PLL_32MHz
+#elif FREQ_SYS == 24000000
+  #define CH5XX_CLK_SOURCE CLK_SOURCE_PLL_24MHz
+#else
+  #error "CH5xx: FREQ_SYS/F_CPU must be 80 (CH58x only), 60, 48, 40, 32 or 24 MHz"
+#endif
 uint32_t SystemCoreClock = FREQ_SYS;
 #endif
 
 void hw_config_init(void)
 {
 #if defined(CH5XX)
-  SetSysClock(CLK_SOURCE_PLL_60MHz);
+  SetSysClock(CH5XX_CLK_SOURCE);
   SystemCoreClock = GetSysClock();
 #endif
   systick_init();

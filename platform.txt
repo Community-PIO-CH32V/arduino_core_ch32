@@ -82,6 +82,7 @@ compiler.define=-DARDUINO=
 build.extra_flags=
 build.bootloader_flags=
 build.ldscript=Link.ld
+upload.wchisp_flags=
 build.variant_h=
 
 # These can be overridden in platform.local.txt
@@ -200,7 +201,9 @@ tools.wchisp.path={runtime.tools.wchisp.path}/
 tools.wchisp.cmd=wchisp
 tools.wchisp.upload.params.verbose=
 tools.wchisp.upload.params.quiet=
-tools.wchisp.upload.pattern="{path}{cmd}" {upload.verbose} flash "{build.path}/{build.project_name}.elf"
+# upload.wchisp_flags: boards that enter the bootloader by the 1200 baud touch
+# wait for it to appear (-r <seconds>)
+tools.wchisp.upload.pattern="{path}{cmd}" {upload.verbose} {upload.wchisp_flags} flash "{build.path}/{build.project_name}.elf"
 
 # UF2 is opt-in: boards supply the family ID and application flash offset.
 # Enter the bootloader first and select its mounted volume as the upload port.

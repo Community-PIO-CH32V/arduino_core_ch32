@@ -64,10 +64,15 @@ def get_chip_series() -> str:
 chip_series = get_chip_series()
 # The CH57x/CH58x (BLE chips): WCH's SDK has another layout (RVMSIS,
 # StdPeriphDriver) and a flash/EEPROM ROM library (libISP*.a). The core
-# clocks them at 60 MHz (hw_config.c), whatever the board's f_cpu says;
-# FREQ_SYS is that clock for WCH's drivers (mDelayuS, UART baud rates).
+# clocks them from the PLL (hw_config.c) at board_build.f_cpu if that is one
+# of the PLL clocks it supports, else at 60 MHz like WCH's EVT (the board
+# JSONs' f_cpu is for the other cores). FREQ_SYS is that clock for WCH's
+# drivers (mDelayuS, UART baud rates).
 IS_CH5XX = chip_series in ("CH572", "CH573", "CH58x")
-CH5XX_CLOCK = 60000000
+CH5XX_CLOCKS = (80000000, 60000000, 48000000, 40000000, 32000000, 24000000)
+CH5XX_CLOCK = int(str(board.get("build.f_cpu", "0")).rstrip("Ll") or 0)
+if CH5XX_CLOCK not in CH5XX_CLOCKS or (CH5XX_CLOCK == 80000000 and chip_series != "CH58x"):
+    CH5XX_CLOCK = 60000000
 
 machine_flags = [
     "-march=%s" % board.get("build.march"),
@@ -166,7 +171,7 @@ if IS_CH5XX:
             ch5xx_driver_dir,
         ],
     )
-    # F_CPU from the board is the wrong clock for these chips
+    # the clock hw_config.c sets (board f_cpu only if it is one of CH5XX_CLOCKS)
     env.Append(CPPDEFINES=[("F_CPU", "%dL" % CH5XX_CLOCK)])
     if isdir(ch5xx_driver_dir):
         for name in sorted(listdir(ch5xx_driver_dir)):

@@ -1314,6 +1314,147 @@ CH32L10x_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
 
 
 ##############################################################################
+##CH58x_EVT Board
+
+CH58x_EVT.name=CH58x (BLE)
+CH58x_EVT.build.core=arduino
+CH58x_EVT.build.board=CH58x_EVT
+CH58x_EVT.upload.maximum_size=0
+CH58x_EVT.upload.maximum_data_size=0
+CH58x_EVT.build.variant_h=variant_{build.board}.h
+CH58x_EVT.debug.tool=gdb-WCH_LinkE
+
+
+CH58x_EVT.menu.pnum.CH582F=CH582F QFN28
+CH58x_EVT.menu.pnum.CH582F.node=NODE_CH582F
+CH58x_EVT.menu.pnum.CH582F.upload.maximum_size=458752
+CH58x_EVT.menu.pnum.CH582F.upload.maximum_data_size=32768
+CH58x_EVT.menu.pnum.CH582F.build.mcu=QingKe-V4A
+CH58x_EVT.menu.pnum.CH582F.build.board=CH582F
+CH58x_EVT.menu.pnum.CH582F.build.series=CH58x
+CH58x_EVT.menu.pnum.CH582F.build.variant=CH58x/CH582F
+CH58x_EVT.menu.pnum.CH582F.build.chip=CH582
+CH58x_EVT.menu.pnum.CH582F.build.march=rv32imac
+CH58x_EVT.menu.pnum.CH582F.build.mabi=ilp32
+CH58x_EVT.menu.pnum.CH582F.build.math_lib_gcc=-lm
+CH58x_EVT.menu.pnum.CH582F.build.IQ_math_RV32=
+CH58x_EVT.menu.pnum.CH582F.build.ch_extra_lib="-L{build.system.path}/CH58x/SRC/StdPeriphDriver" -lISP583
+CH58x_EVT.menu.pnum.CH582F.build.extra_flags=-DCH5XX "-I{build.system.path}/CH58x/SRC/RVMSIS" "-I{build.system.path}/CH58x/SRC/StdPeriphDriver/inc" "-I{build.system.path}/CH58x/SRC/StdPeriphDriver"
+
+
+# Serial port selection
+CH58x_EVT.menu.xserial.boardDefault=Serial=Board Default
+CH58x_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
+CH58x_EVT.menu.xserial.serial1=Serial=Serial1 (TX/RX=PB7/PB4)
+CH58x_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=-1
+CH58x_EVT.menu.xserial.serial1_2=Serial=Serial1_2 (TX/RX=PA14/PA15)
+CH58x_EVT.menu.xserial.serial1_2.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=2
+CH58x_EVT.menu.xserial.serial2=Serial=Serial2 (TX/RX=PA9/PA8)
+CH58x_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2 -DSERIAL_UART_PINMAP=-1
+CH58x_EVT.menu.xserial.serial2_2=Serial=Serial2_2 (TX/RX=PB13/PB12)
+CH58x_EVT.menu.xserial.serial2_2.build.serial_flags=-DSERIAL_UART_INSTANCE=2 -DSERIAL_UART_PINMAP=2
+CH58x_EVT.menu.xserial.serial3=Serial=Serial3 (TX/RX=PB23/PB22, PB23 is RST# if enabled)
+CH58x_EVT.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3 -DSERIAL_UART_PINMAP=-1
+CH58x_EVT.menu.xserial.serial4=Serial=Serial4 (TX/RX=PA5/PA4)
+CH58x_EVT.menu.xserial.serial4.build.serial_flags=-DSERIAL_UART_INSTANCE=4 -DSERIAL_UART_PINMAP=-1
+CH58x_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial4)
+CH58x_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
+CH58x_EVT.menu.xserial.none=No Serial (smallest sketch)
+CH58x_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
+
+
+# USB support
+CH58x_EVT.menu.usb.tinyusb_usb=Adafruit TinyUSB
+CH58x_EVT.menu.usb.tinyusb_usb.build.usb_flags=-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_USBFS=1 "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
+CH58x_EVT.menu.usb.none=None
+CH58x_EVT.menu.usb.none.build.usb_flags=
+
+
+# Upload menu
+CH58x_EVT.menu.upload_method.ispMethod=WCH-ISP (USB bootloader)
+CH58x_EVT.menu.upload_method.ispMethod.upload.protocol=
+CH58x_EVT.menu.upload_method.ispMethod.upload.options=
+CH58x_EVT.menu.upload_method.ispMethod.upload.tool=wchisp
+CH58x_EVT.menu.upload_method.ispMethod.upload.tool.default=wchisp
+CH58x_EVT.menu.upload_method.ispMethod.upload.use_1200bps_touch=true
+CH58x_EVT.menu.upload_method.ispMethod.upload.wait_for_upload_port=false
+CH58x_EVT.menu.upload_method.ispMethod.upload.wchisp_flags=-r 10
+CH58x_EVT.menu.upload_method.swdMethod=WCH-SWD
+CH58x_EVT.menu.upload_method.swdMethod.upload.protocol=
+CH58x_EVT.menu.upload_method.swdMethod.upload.options=
+CH58x_EVT.menu.upload_method.swdMethod.upload.tool=WCH_linkE
+
+
+# Clock Select
+CH58x_EVT.menu.clock.60MHz_PLL=60 MHz (PLL, 32 MHz crystal)
+CH58x_EVT.menu.clock.60MHz_PLL.build.flags.clock=-DF_CPU=60000000 -DFREQ_SYS=60000000
+CH58x_EVT.menu.clock.80MHz_PLL=80 MHz (PLL, 32 MHz crystal)
+CH58x_EVT.menu.clock.80MHz_PLL.build.flags.clock=-DF_CPU=80000000 -DFREQ_SYS=80000000
+CH58x_EVT.menu.clock.48MHz_PLL=48 MHz (PLL, 32 MHz crystal)
+CH58x_EVT.menu.clock.48MHz_PLL.build.flags.clock=-DF_CPU=48000000 -DFREQ_SYS=48000000
+CH58x_EVT.menu.clock.40MHz_PLL=40 MHz (PLL, 32 MHz crystal)
+CH58x_EVT.menu.clock.40MHz_PLL.build.flags.clock=-DF_CPU=40000000 -DFREQ_SYS=40000000
+CH58x_EVT.menu.clock.32MHz_PLL=32 MHz (PLL, 32 MHz crystal)
+CH58x_EVT.menu.clock.32MHz_PLL.build.flags.clock=-DF_CPU=32000000 -DFREQ_SYS=32000000
+CH58x_EVT.menu.clock.24MHz_PLL=24 MHz (PLL, 32 MHz crystal)
+CH58x_EVT.menu.clock.24MHz_PLL.build.flags.clock=-DF_CPU=24000000 -DFREQ_SYS=24000000
+
+
+# Optimizations
+CH58x_EVT.menu.opt.osstd=Smallest (-Os default)
+CH58x_EVT.menu.opt.osstd.build.flags.optimize=-Os
+CH58x_EVT.menu.opt.oslto=Smallest (-Os) with LTO
+CH58x_EVT.menu.opt.oslto.build.flags.optimize=-Os -flto
+CH58x_EVT.menu.opt.o1std=Fast (-O1)
+CH58x_EVT.menu.opt.o1std.build.flags.optimize=-O1
+CH58x_EVT.menu.opt.o1lto=Fast (-O1) with LTO
+CH58x_EVT.menu.opt.o1lto.build.flags.optimize=-O1 -flto
+CH58x_EVT.menu.opt.o2std=Faster (-O2)
+CH58x_EVT.menu.opt.o2std.build.flags.optimize=-O2
+CH58x_EVT.menu.opt.o2lto=Faster (-O2) with LTO
+CH58x_EVT.menu.opt.o2lto.build.flags.optimize=-O2 -flto
+CH58x_EVT.menu.opt.o3std=Fastest (-O3)
+CH58x_EVT.menu.opt.o3std.build.flags.optimize=-O3
+CH58x_EVT.menu.opt.o3lto=Fastest (-O3) with LTO
+CH58x_EVT.menu.opt.o3lto.build.flags.optimize=-O3 -flto
+CH58x_EVT.menu.opt.ogstd=Debug (-Og)
+CH58x_EVT.menu.opt.ogstd.build.flags.optimize=-Og
+CH58x_EVT.menu.opt.o0std=No Optimization (-O0)
+CH58x_EVT.menu.opt.o0std.build.flags.optimize=-O0
+
+
+# Debug information
+CH58x_EVT.menu.dbg.none=None
+CH58x_EVT.menu.dbg.none.build.flags.debug=-DNDEBUG
+CH58x_EVT.menu.dbg.enable_sym=Symbols Enabled (-g)
+CH58x_EVT.menu.dbg.enable_sym.build.flags.debug=-g -DNDEBUG
+CH58x_EVT.menu.dbg.enable_log=Core logs Enabled
+CH58x_EVT.menu.dbg.enable_log.build.flags.debug=
+CH58x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
+CH58x_EVT.menu.dbg.enable_all.build.flags.debug=-g
+
+
+# Compatibility mode
+CH58x_EVT.menu.compatibility.disabled=Disabled (default)
+CH58x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH58x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH58x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
+# C Runtime Library
+CH58x_EVT.menu.rtlib.nano=Newlib Nano (default)
+CH58x_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
+CH58x_EVT.menu.rtlib.nanofp=Newlib Nano + Float Printf
+CH58x_EVT.menu.rtlib.nanofp.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -u _printf_float
+CH58x_EVT.menu.rtlib.nanofs=Newlib Nano + Float Scanf
+CH58x_EVT.menu.rtlib.nanofs.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -u _scanf_float
+CH58x_EVT.menu.rtlib.nanofps=Newlib Nano + Float Printf/Scanf
+CH58x_EVT.menu.rtlib.nanofps.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -u _printf_float -u _scanf_float
+CH58x_EVT.menu.rtlib.full=Newlib Standard
+CH58x_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
+
+
+##############################################################################
 ##CH32V4x7_BOARDS Board
 
 CH32V4x7_BOARDS.name=CH32V4x7
