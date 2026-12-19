@@ -42,6 +42,9 @@
 #elif defined(CH32VM00X)
 #include "ch32v00X.h"
 #elif defined(CH58x)
+  /* the CH32 SPL I2C API replaces WCH's CH58x_i2c.h (same names, no I2Cx
+     argument): see lib/ch5xx_i2c.h */
+  #define __CH58x_I2C_H__
   #include "CH58x_common.h"
   #include "ch5xx_compat.h"
 #else 

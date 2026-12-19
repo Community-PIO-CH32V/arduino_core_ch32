@@ -33,6 +33,9 @@ enum {
 
   AFIO_Remap_TMR0_ENABLE,
   AFIO_Remap_TMR0_DISABLE,
+
+  AFIO_Remap_I2C_ENABLE,
+  AFIO_Remap_I2C_DISABLE,
 };
 
 static inline void pinV32_DisconnectDebug(PinName pin)
@@ -66,6 +69,12 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
       break;
     case AFIO_Remap_UART0_DISABLE:
       GPIOPinRemap(DISABLE, RB_PIN_UART0);
+      break;
+    case AFIO_Remap_I2C_ENABLE:
+      GPIOPinRemap(ENABLE, RB_PIN_I2C);
+      break;
+    case AFIO_Remap_I2C_DISABLE:
+      GPIOPinRemap(DISABLE, RB_PIN_I2C);
       break;
     case AFIO_Remap_UART2_ENABLE:
       GPIOPinRemap(ENABLE, RB_PIN_UART2);

@@ -43,20 +43,19 @@ WEAK const PinMap PinMap_ADC[] = {
 // //*** NO DAC ***
 
 
-// //*** I2C ***
-// #ifdef I2C_MODULE_ENABLED
-// WEAK const PinMap PinMap_I2C_SDA[] = {
-//   {PB_11, I2C2, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFOD, NOPULL, AFIO_NONE)},
-//   {NC,   NP,   0}
-// };
-// #endif
+//*** I2C ***
+// SCL/SDA on PB13/PB12 (the remap pins PB21/PB20 are not on the QFN28)
+#ifdef I2C_MODULE_ENABLED
+WEAK const PinMap PinMap_I2C_SDA[] = {
+  {PB_12, I2C1, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFOD, NOPULL, AFIO_Remap_I2C_DISABLE)},
+  {NC,    NP,   0}
+};
 
-// #ifdef I2C_MODULE_ENABLED
-// WEAK const PinMap PinMap_I2C_SCL[] = {
-//   {PB_10, I2C2, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFOD, NOPULL, AFIO_NONE)},
-//   {NC,   NP,   0}
-// };
-// #endif
+WEAK const PinMap PinMap_I2C_SCL[] = {
+  {PB_13, I2C1, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFOD, NOPULL, AFIO_Remap_I2C_DISABLE)},
+  {NC,    NP,   0}
+};
+#endif
 
 
 // //*** TIM ***
@@ -96,6 +95,7 @@ WEAK const PinMap PinMap_UART_TX[] = {
     {PA_14, USART1, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_Remap_UART0_ENABLE)},
     {PA_9,  USART2, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_Remap_UART1_DISABLE)},
     {PB_13, USART2, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_Remap_UART1_ENABLE)},
+    {PB_23, USART3, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_Remap_UART2_ENABLE)},
     {PA_5,  USART4, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_Remap_UART3_DISABLE)},
     {NC,    NP,     0}
 };
@@ -107,6 +107,7 @@ WEAK const PinMap PinMap_UART_RX[] = {
     {PA_15, USART1, CH_PIN_DATA(CH_MODE_INPUT, CH_CNF_INPUT_PUPD, PULLUP, AFIO_Remap_UART0_ENABLE)},
     {PA_8,  USART2, CH_PIN_DATA(CH_MODE_INPUT, CH_CNF_INPUT_PUPD, PULLUP, AFIO_Remap_UART1_DISABLE)},
     {PB_12, USART2, CH_PIN_DATA(CH_MODE_INPUT, CH_CNF_INPUT_PUPD, PULLUP, AFIO_Remap_UART1_ENABLE)},
+    {PB_22, USART3, CH_PIN_DATA(CH_MODE_INPUT, CH_CNF_INPUT_PUPD, PULLUP, AFIO_Remap_UART2_ENABLE)},
     {PA_4,  USART4, CH_PIN_DATA(CH_MODE_INPUT, CH_CNF_INPUT_PUPD, PULLUP, AFIO_Remap_UART3_DISABLE)},
     {NC,    NP,     0}
 };
@@ -125,7 +126,6 @@ WEAK const PinMap PinMap_UART_CTS[] = {
 #endif
 
 
-// //*** SPI ***
 //*** SPI ***
 // SPI0 (named SPI1): PA13-PA15, or PB13-PB15 with the remap. The master
 // has no hardware chip select (SCS/SCS_ is the slave input).

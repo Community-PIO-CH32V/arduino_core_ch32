@@ -16,7 +16,7 @@
 #define                         ADC_MODULE_ENABLED
 #define                         UART_MODULE_ENABLED
 #define                         SPI_MODULE_ENABLED
-// #define                         I2C_MODULE_ENABLED
+#define                         I2C_MODULE_ENABLED
 // #define                         TIM_MODULE_ENABLED
 
 
@@ -88,8 +88,12 @@
 #endif
 
 // I2C definitions
-  #define PIN_WIRE_SDA          PNUM_NOT_DEFINED
-  #define PIN_WIRE_SCL          PNUM_NOT_DEFINED
+#ifndef PIN_WIRE_SDA
+  #define PIN_WIRE_SDA          PB12
+#endif
+#ifndef PIN_WIRE_SCL
+  #define PIN_WIRE_SCL          PB13
+#endif
 
 // Timer Definitions
 // Use TIM6/TIM7 when possible as servo and tone don't need GPIO output pin
@@ -103,10 +107,10 @@
 
 // UART Definitions
 // Serial1..4 = the chip's UART0..3 (the PinMaps name them USART1..4)
-//    RX: PB4=RX0, PA8=RX1, PA4=RX3
-//    TX: PB7=TX0, PA9=TX1, PA5=TX3
-// UART2 isn't bonded out on the QFN28 (PA6/PA7 missing, the datasheet
-// pinout has no TXD2_/RXD2_ on PB22/PB23), so there is no Serial3.
+//    RX: PB4=RX0, PA8=RX1, PB22=RX2 (remap), PA4=RX3
+//    TX: PB7=TX0, PA9=TX1, PB23=TX2 (remap), PA5=TX3
+// PB23 is also RST#: TX2 works only with the reset pin disabled in the
+// option bytes (RB_CFG_RESET_EN).
 // Default: UART1 on PA9/PA8, WCH's debug UART on the EVT boards.
 #ifndef BOARD_DEFAULT_SERIAL
   #define BOARD_DEFAULT_SERIAL 2
@@ -124,6 +128,12 @@
 #endif
 #ifndef PIN_SERIAL2_TX
   #define PIN_SERIAL2_TX     PA9
+#endif
+#ifndef PIN_SERIAL3_RX
+  #define PIN_SERIAL3_RX     PB22
+#endif
+#ifndef PIN_SERIAL3_TX
+  #define PIN_SERIAL3_TX     PB23
 #endif
 #ifndef PIN_SERIAL4_RX
   #define PIN_SERIAL4_RX     PA4

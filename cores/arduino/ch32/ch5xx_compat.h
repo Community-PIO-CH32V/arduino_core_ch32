@@ -279,4 +279,8 @@ typedef struct {
 }
 #endif
 
+/* the CH32 SPL I2C API (on the CH32 the SPL headers come in through the
+   device header's _conf.h) */
+#include "lib/ch5xx_i2c.h"
+
 #endif /* CH5XX_COMPAT_H */

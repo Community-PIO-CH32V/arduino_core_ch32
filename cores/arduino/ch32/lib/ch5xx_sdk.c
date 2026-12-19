@@ -6,7 +6,7 @@
 #include "CH58x_clk.c"
 #include "CH58x_flash.c"
 #include "CH58x_gpio.c"
-#include "CH58x_i2c.c"
+/* CH58x_i2c.c: replaced by ch5xx_i2c.c (the CH32 SPL API) */
 #include "CH58x_pwm.c"
 #include "CH58x_pwr.c"
 #include "CH58x_spi0.c"

@@ -30,5 +30,8 @@
 #if defined(CH32L10x)
 #include "ch32l103_i2c.h"
 #endif
+#if defined(CH5XX)
+#include "ch5xx_i2c.h"
+#endif
 
 #endif /* _CH32YYXX_I2C_H_ */
