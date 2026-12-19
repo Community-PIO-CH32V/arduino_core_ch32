@@ -58,6 +58,8 @@
 #define USER_BTN PIN_BUTTON
 #define PIN_DAC0 PA4
 #define PIN_DAC1 PA5
+#define PIN_ETH_LED_ACTIVITY PD_14
+#define PIN_ETH_LED_LINK PD_15
 #define PIN_SPI_SS 10
 #define PIN_SPI_MOSI PA7
 #define PIN_SPI_MISO PA6
