@@ -31,5 +31,8 @@
 #if defined(CH32L10x)
 #include "../../../variants/CH32L10x/PinAF_CH32L10x.h"
 #endif
+#if defined(CH58x)
+#include "../../../variants/CH58x/PinAF_CH58x.h"
+#endif
 
 #endif /* _PINAF_CH32YYXX_H */

@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Community-PIO-CH32V <noreply@github.com>
+Date: Sat, 19 Dec 2026 16:53:09 +0100
+Subject: [PATCH] CH58x: run C++ constructors in the startup file
+
+WCH's startup_CH583.S jumps to main() without calling __libc_init_array,
+so C++ global objects (Serial, TinyUSBDevice, ...) were never constructed
+and the first virtual call crashed. Call it before main(), with
+__libc_fini_array registered for exit, as the core's CH32 startup files
+do.
+
+diff --git a/system/CH58x/SRC/Startup/startup_CH583.S b/system/CH58x/SRC/Startup/startup_CH583.S
+index 5588853..0383655 100644
+--- a/system/CH58x/SRC/Startup/startup_CH583.S
++++ b/system/CH58x/SRC/Startup/startup_CH583.S
+@@ -196,6 +196,12 @@ handle_reset:
+     or  a5,a5,a3
+     sw  a5,72(a4)
+ 
++    /* C++ constructors (and destructors registered for exit), as the
++       core's CH32 startup files do */
++    la a0, __libc_fini_array
++    call atexit
++    call __libc_init_array
++
+ 	la t0, main
+ 	csrw mepc, t0
+ 	

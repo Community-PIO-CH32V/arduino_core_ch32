@@ -44,8 +44,19 @@ void systick_init(void)
   * @retval None
   */
 
+#if defined(CH5XX)
+/* No SystemInit() in WCH's CH5xx startup: the core sets the clock here.
+   60 MHz from the PLL on the 32 MHz crystal, which the BLE radio needs
+   anyway (FREQ_SYS/F_CPU in the build say the same). */
+uint32_t SystemCoreClock = FREQ_SYS;
+#endif
+
 void hw_config_init(void)
 {
+#if defined(CH5XX)
+  SetSysClock(CLK_SOURCE_PLL_60MHz);
+  SystemCoreClock = GetSysClock();
+#endif
   systick_init();
 }
 #ifdef __cplusplus

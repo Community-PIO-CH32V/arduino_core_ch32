@@ -41,6 +41,9 @@
 #include "ch32l103.h"
 #elif defined(CH32VM00X)
 #include "ch32v00X.h"
+#elif defined(CH58x)
+  #include "CH58x_common.h"
+  #include "ch5xx_compat.h"
 #else 
   #error "CH32YYXX chip series is not defined in boards.txt."
 #endif

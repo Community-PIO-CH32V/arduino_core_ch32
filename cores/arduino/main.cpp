@@ -1,7 +1,9 @@
 #define ARDUINO_MAIN
 
 #include "Arduino.h"
+#if !defined(CH5XX)
 #include "debug.h"
+#endif
 
 #if defined(CH32V20x_D8W)
 // ArduinoBLE (libraries/ArduinoBLE): runs the BLE stack after every loop()

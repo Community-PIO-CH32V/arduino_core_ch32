@@ -174,6 +174,15 @@ PinName analogInputToPinName(uint32_t pin);
 #define digitalPinToBitMask(p)      (CH_GPIO_PIN(digitalPinToPinName(p)))
 
 #define analogInPinToBit(p)         (CH_GPIO_PIN(digitalPinToPinName(p)))
+#if defined(CH5XX)
+/* CH5xx ports: OUT/PIN/CLR, direction in DIR. No set register: writing
+   OUT is read-modify-write. */
+#define portOutputRegister(P)       (&(P->OUT))
+#define portInputRegister(P)        (&(P->PIN))
+#define portClearRegister(P)        (&(P->CLR))
+#define portModeRegister(P)         (&(P->DIR))
+#define portConfigRegister(P)       (portModeRegister(P))
+#else
 #define portOutputRegister(P)       (&(P->OUTDR))
 #define portInputRegister(P)        (&(P->INDR))
 
@@ -189,6 +198,7 @@ PinName analogInputToPinName(uint32_t pin);
  */
 #define portModeRegister(P)         (&(P->CFGLR))
 #define portConfigRegister(P)       (portModeRegister(P))
+#endif
 
 
 #define digitalPinIsValid(p)        (digitalPinToPinName(p) != NC)

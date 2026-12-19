@@ -1,5 +1,10 @@
 #ifndef _CH32_DEF_BUILD_
 #define _CH32_DEF_BUILD_
+/* The BLE chips (CH57x/CH58x): another SDK, handled by ch5xx_compat.h
+   and CH5XX code paths */
+#if (defined(CH58x) || defined(CH573) || defined(CH572)) && !defined(CH5XX)
+  #define CH5XX
+#endif
 
 /* Selects the startup file and the device class macro (CH32V20x_D6/D8/D8W,
    CH32V30x_D8/D8C): a class macro from the build wins, otherwise the chip
@@ -56,6 +61,8 @@
 
   #elif defined(CH32L10x)  
       #define  COM_STARTUP_FILE  "startup_ch32l103.S"   
+  #elif defined(CH58x)
+      #define  COM_STARTUP_FILE  "startup_CH583.S"
   #else
     #error "Unknow chip!"
   #endif

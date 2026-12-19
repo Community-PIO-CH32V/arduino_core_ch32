@@ -40,7 +40,7 @@ static inline void resetBackupDomain(void)
 #ifdef PWR_MODULE_ENABLED
   PWR_BackupAccessCmd(ENABLE);
 #endif
-#if !defined(CH32V00x) && !defined(CH32VM00X) && !(CH32X035)
+#if !defined(CH32V00x) && !defined(CH32VM00X) && !(CH32X035) && !defined(CH5XX)
   RCC_BackupResetCmd(ENABLE);
   RCC_BackupResetCmd(DISABLE);
 #endif

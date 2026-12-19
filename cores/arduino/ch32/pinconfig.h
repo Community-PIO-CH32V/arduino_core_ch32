@@ -29,6 +29,11 @@ static inline void pin_DisconnectDebug(PinName pin)
 
 static inline void pin_PullConfig(GPIO_TypeDef *gpio, uint32_t pin, uint32_t pull_config)
 {
+#if defined(CH5XX)
+  gpio->DIR &= ~pin;
+  gpio->PU = (pull_config == GPIO_PULLUP) ? (gpio->PU | pin) : (gpio->PU & ~pin);
+  gpio->PD_DRV = (pull_config == GPIO_PULLDOWN) ? (gpio->PD_DRV | pin) : (gpio->PD_DRV & ~pin);
+#else
     GPIO_InitTypeDef init={} ;
     switch (pull_config)
     {
@@ -53,6 +58,7 @@ static inline void pin_PullConfig(GPIO_TypeDef *gpio, uint32_t pin, uint32_t pul
       break;
     }
 
+#endif
 }
 
 static inline void pin_SetAFPin(GPIO_TypeDef *gpio, PinName pin, uint32_t afnum)

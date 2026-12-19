@@ -62,6 +62,12 @@ def get_chip_series() -> str:
 
 
 chip_series = get_chip_series()
+# The CH57x/CH58x (BLE chips): WCH's SDK has another layout (RVMSIS,
+# StdPeriphDriver) and a flash/EEPROM ROM library (libISP*.a). The core
+# clocks them at 60 MHz (hw_config.c), whatever the board's f_cpu says;
+# FREQ_SYS is that clock for WCH's drivers (mDelayuS, UART baud rates).
+IS_CH5XX = chip_series in ("CH572", "CH573", "CH58x")
+CH5XX_CLOCK = 60000000
 
 machine_flags = [
     "-march=%s" % board.get("build.march"),
@@ -149,6 +155,23 @@ env.Append(
         join(FRAMEWORK_DIR, "system", chip_series, "SRC", "Peripheral", "src"),
     ],
 )
+
+if IS_CH5XX:
+    ch5xx_driver_dir = join(FRAMEWORK_DIR, "system", chip_series, "SRC", "StdPeriphDriver")
+    env.Append(
+        CPPDEFINES=["CH5XX", ("FREQ_SYS", CH5XX_CLOCK)],
+        CPPPATH=[
+            join(FRAMEWORK_DIR, "system", chip_series, "SRC", "RVMSIS"),
+            join(ch5xx_driver_dir, "inc"),
+            ch5xx_driver_dir,
+        ],
+    )
+    # F_CPU from the board is the wrong clock for these chips
+    env.Append(CPPDEFINES=[("F_CPU", "%dL" % CH5XX_CLOCK)])
+    if isdir(ch5xx_driver_dir):
+        for name in sorted(listdir(ch5xx_driver_dir)):
+            if name.startswith("lib") and name.endswith(".a"):
+                env.Append(LIBPATH=[ch5xx_driver_dir], LIBS=[name[3:-2]])
 # Use exact same size regexes as the real core
 env.Replace(
     SIZEPROGREGEX=r"^(?:\.text|\.data|\.rodata)\s+([0-9]+).*",

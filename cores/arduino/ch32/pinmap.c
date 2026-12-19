@@ -101,6 +101,44 @@ bool pin_in_pinmap(PinName pin, const PinMap *map)
 /**
  * Configure pin (mode, speed, output type and pull-up/pull-down)
  */
+#if defined(CH5XX)
+/* CH5xx GPIO: direction, pull-up and pull-down bits per pin, no output
+   types or speeds. Open drain isn't there: the I2C block drives its pins
+   open drain itself (they are set up as inputs with pull-up), GPIO open
+   drain outputs are push-pull. */
+void pin_function(PinName pin, int function)
+{
+  uint32_t mode  = CH_PIN_MODE(function);
+  uint32_t cnf   = CH_PIN_CNF(function);
+  uint32_t pupd  = CH_PIN_PUPD(function);
+  uint32_t afnum = CH_PIN_AFNUM(function);
+
+  if (pin == (PinName)NC) {
+    Error_Handler();
+  }
+  GPIO_TypeDef *gpio = set_GPIO_Port_Clock(CH_PORT(pin));
+  uint32_t bit = CH_GPIO_PIN(pin);
+  if (afnum) {
+    pin_SetV32AFPin(afnum);
+  }
+  if (mode && cnf != CH_CNF_OUTPUT_AFOD) {
+    gpio->PD_DRV &= ~bit;  /* 5 mA drive */
+    gpio->DIR |= bit;
+    return;
+  }
+  gpio->DIR &= ~bit;
+  if (cnf == CH_CNF_OUTPUT_AFOD || (cnf == CH_CNF_INPUT_PUPD && pupd == PULLUP)) {
+    gpio->PD_DRV &= ~bit;
+    gpio->PU |= bit;
+  } else if (cnf == CH_CNF_INPUT_PUPD && pupd == PILLDOWN) {  /* sic, PinNamesTypes.h */
+    gpio->PU &= ~bit;
+    gpio->PD_DRV |= bit;
+  } else {
+    gpio->PU &= ~bit;
+    gpio->PD_DRV &= ~bit;
+  }
+}
+#else
 void pin_function(PinName pin, int function)
 {
   /* Get the pin information */
@@ -173,6 +211,7 @@ void pin_function(PinName pin, int function)
 #endif  
   GPIO_Init(gpio, &GPIO_InitStructure);
 }
+#endif /* CH5XX */
 
 
 

@@ -196,6 +196,12 @@ handle_reset:
     or  a5,a5,a3
     sw  a5,72(a4)
 
+    /* C++ constructors (and destructors registered for exit), as the
+       core's CH32 startup files do */
+    la a0, __libc_fini_array
+    call atexit
+    call __libc_init_array
+
 	la t0, main
 	csrw mepc, t0
 	
