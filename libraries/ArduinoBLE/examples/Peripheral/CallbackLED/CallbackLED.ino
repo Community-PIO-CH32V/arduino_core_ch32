@@ -28,7 +28,7 @@ void blePeripheralDisconnectHandler(BLEDevice central) {
   Serial.println(central.address());
 }
 
-void switchCharacteristicWritten(BLEDevice central, BLECharacteristic characteristic) {
+void switchCharacteristicWritten(BLEDevice /* central */, BLECharacteristic /* characteristic */) {
   Serial.print("Characteristic event, written: ");
   if (switchCharacteristic.value()) {
     Serial.println("LED on");
