@@ -198,6 +198,11 @@ handle_reset:
 
 	la t0, main
 	csrw mepc, t0
+
+	/* C++ constructors (added for the Arduino core, as in startup_CH573.S) */
+	la a0, __libc_fini_array
+	call atexit
+	call __libc_init_array
 	
 	
 	mret
