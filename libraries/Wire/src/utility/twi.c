@@ -310,6 +310,22 @@ static i2c_status_e i2c_wait_for_event(I2C_TypeDef *i2c, uint32_t event, i2c_sta
   }
 }
 
+// The previous transfer returns right after requesting STOP. Until the
+// hardware has sent it, CTLR1.STOP stays set, and a read-modify-write of
+// CTLR1 (ACK, START) can write it back just after the hardware cleared it.
+// That second STOP then ends the next transfer after its address byte.
+static bool i2c_wait_stop_sent(I2C_TypeDef *i2c)
+{
+  uint32_t start = GetTick();
+  uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
+  while (i2c->CTLR1 & I2C_CTLR1_STOP) {
+    if ((uint32_t)GetTick() - start > I2C_TIMEOUT_TICK || polls-- == 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static i2c_status_e i2c_start_address(I2C_TypeDef *i2c, uint8_t address, uint8_t direction)
 {
   I2C_GenerateSTART(i2c, ENABLE);
@@ -345,6 +361,9 @@ i2c_status_e i2c_master_write(i2c_t *obj, uint8_t dev_address,
 
 
   I2C_TypeDef *i2c = obj->handle.Instance;
+  if (!i2c_wait_stop_sent(i2c)) {
+    return I2C_TIMEOUT;
+  }
   I2C_AcknowledgeConfig(i2c, ENABLE);
   uint32_t start = GetTick();
   uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
@@ -534,6 +553,9 @@ i2c_status_e i2c_master_read(i2c_t *obj, uint8_t dev_address, uint8_t *data, uin
 {
   i2c_status_e ret = I2C_OK;
   I2C_TypeDef *i2c = obj->handle.Instance;
+  if (!i2c_wait_stop_sent(i2c)) {
+    return I2C_TIMEOUT;
+  }
   ret = i2c_start_address(i2c, dev_address, I2C_Direction_Receiver);
   if (ret != I2C_OK) {
     return ret;
