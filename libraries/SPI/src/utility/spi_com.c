@@ -45,6 +45,8 @@
 #include "pinconfig.h"
 
 
+#if !defined(CH5XX)  /* the CH5xx: spi_com_ch5xx.c */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -421,4 +423,4 @@ spi_status_e spi_transfer(spi_t *obj, uint8_t *tx_buffer, uint8_t *rx_buffer,
 }
 #endif
 
-
+#endif /* !CH5XX */

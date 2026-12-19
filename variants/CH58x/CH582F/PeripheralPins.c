@@ -126,35 +126,32 @@ WEAK const PinMap PinMap_UART_CTS[] = {
 
 
 // //*** SPI ***
-// #ifdef SPI_MODULE_ENABLED
-// WEAK const PinMap PinMap_SPI_MOSI[] = {
-//   {PB_15, SPI2, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_NONE)},
-//   {NC,    NP,   0}
-// };
-// #endif
+//*** SPI ***
+// SPI0 (named SPI1): PA13-PA15, or PB13-PB15 with the remap. The master
+// has no hardware chip select (SCS/SCS_ is the slave input).
+#ifdef SPI_MODULE_ENABLED
+WEAK const PinMap PinMap_SPI_MOSI[] = {
+  {PA_14, SPI1, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_Remap_SPI0_DISABLE)},
+  {PB_14, SPI1, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_Remap_SPI0_ENABLE)},
+  {NC,    NP,   0}
+};
 
-// #ifdef SPI_MODULE_ENABLED
-// WEAK const PinMap PinMap_SPI_MISO[] = {
-//   {PB_14, SPI2, CH_PIN_DATA(CH_MODE_INPUT, CH_CNF_INPUT_FLOAT, 0, AFIO_NONE)},
-//   {NC,    NP,   0}
-// };
-// #endif
+WEAK const PinMap PinMap_SPI_MISO[] = {
+  {PA_15, SPI1, CH_PIN_DATA(CH_MODE_INPUT, CH_CNF_INPUT_FLOAT, 0, AFIO_Remap_SPI0_DISABLE)},
+  {PB_15, SPI1, CH_PIN_DATA(CH_MODE_INPUT, CH_CNF_INPUT_FLOAT, 0, AFIO_Remap_SPI0_ENABLE)},
+  {NC,    NP,   0}
+};
 
-// #ifdef SPI_MODULE_ENABLED
-// WEAK const PinMap PinMap_SPI_SCLK[] = {
-//   {PB_13, SPI2, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_NONE)},
-//   {NC,    NP,   0}
-// };
-// #endif
+WEAK const PinMap PinMap_SPI_SCLK[] = {
+  {PA_13, SPI1, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_Remap_SPI0_DISABLE)},
+  {PB_13, SPI1, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_Remap_SPI0_ENABLE)},
+  {NC,    NP,   0}
+};
 
-// #ifdef SPI_MODULE_ENABLED
-// WEAK const PinMap PinMap_SPI_SSEL[] = {
-//   {PB_12, SPI1, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, 0, AFIO_NONE)},
-//   {NC,    NP,   0}
-// };
-// #endif
-
-
+WEAK const PinMap PinMap_SPI_SSEL[] = {
+  {NC,    NP,   0}
+};
+#endif
 
 // //*** USB ***
 // #ifdef USB_MODULE_ENABLED

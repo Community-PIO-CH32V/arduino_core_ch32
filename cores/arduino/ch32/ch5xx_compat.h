@@ -228,6 +228,34 @@ static inline void USART_SendData(USART_TypeDef *u, uint16_t data)
   u->RBR = (uint8_t)data;
 }
 
+/* ----------------------------------------------------------------- SPI */
+
+/* SPI0, named SPI1 in the PinMaps like the CH32's first SPI. The SPI
+   library has its own CH5xx backend (utility/spi_com_ch5xx.c). */
+typedef struct {
+  volatile uint8_t CTRL_MOD;
+  volatile uint8_t CTRL_CFG;
+  volatile uint8_t INTER_EN;
+  volatile uint8_t CLOCK_DIV;
+  volatile uint8_t BUFFER;
+  volatile uint8_t RUN_FLAG;
+  volatile uint8_t INT_FLAG;
+  volatile uint8_t FIFO_COUNT;
+  uint8_t RESERVED0[4];
+  volatile uint16_t TOTAL_CNT;
+  uint8_t RESERVED1[2];
+  volatile uint8_t FIFO;
+} SPI_TypeDef;
+
+typedef struct {
+  uint8_t clock_div;
+  uint8_t ctrl_mod;
+  uint8_t ctrl_cfg;
+} SPI_InitTypeDef;
+
+#define SPI1_BASE 0x40004000UL
+#define SPI1      ((SPI_TypeDef *)SPI1_BASE)
+
 /* ----------------------------------------------------------------- ADC */
 
 /* The ADC instance the variants' PinMap_ADC names; only its address is
