@@ -1851,6 +1851,481 @@
           "from": "EVT/EXAM/ADC/ADC_DMA/User/system_ch32x035.h"
         }
       ]
+    },
+    "CH58x": {
+      "package": "CH583EVT.ZIP",
+      "version": "V2.4 (2025-08-14)",
+      "page": "https://www.wch.cn/downloads/CH583EVT_ZIP.html",
+      "page_en": "https://www.wch-ic.com/downloads/CH583EVT_ZIP.html",
+      "source": {
+        "kind": "openwch",
+        "repo": "https://github.com/openwch/ch583",
+        "commit": "bd508ad7ceed48377619837051412a651952857f"
+      },
+      "tag": "wch/ch58x/V2.4",
+      "files": [
+        {
+          "path": "system/CH58x/SRC/Ld/Link.ld",
+          "from": "EVT/EXAM/SRC/Ld/Link.ld"
+        },
+        {
+          "path": "system/CH58x/SRC/RVMSIS/core_riscv.c",
+          "from": "EVT/EXAM/SRC/RVMSIS/core_riscv.c"
+        },
+        {
+          "path": "system/CH58x/SRC/RVMSIS/core_riscv.h",
+          "from": "EVT/EXAM/SRC/RVMSIS/core_riscv.h"
+        },
+        {
+          "path": "system/CH58x/SRC/Startup/startup_CH583.S",
+          "from": "EVT/EXAM/SRC/Startup/startup_CH583.S"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_adc.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_adc.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_clk.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_clk.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_flash.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_flash.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_gpio.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_gpio.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_i2c.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_i2c.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_pwm.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_pwm.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_pwr.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_pwr.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_spi0.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_spi0.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_spi1.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_spi1.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_sys.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_sys.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_timer0.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_timer0.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_timer1.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_timer1.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_timer2.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_timer2.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_timer3.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_timer3.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_uart0.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_uart0.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_uart1.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_uart1.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_uart2.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_uart2.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_uart3.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_uart3.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_usb2dev.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_usb2dev.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_usb2hostBase.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_usb2hostBase.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_usb2hostClass.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_usb2hostClass.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_usbdev.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_usbdev.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_usbhostBase.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_usbhostBase.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/CH58x_usbhostClass.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH58x_usbhostClass.c"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH583SFR.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH583SFR.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_adc.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_adc.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_clk.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_clk.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_common.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_common.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_flash.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_flash.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_gpio.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_gpio.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_i2c.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_i2c.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_pwm.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_pwm.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_pwr.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_pwr.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_spi.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_spi.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_sys.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_sys.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_timer.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_timer.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_uart.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_uart.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_usbdev.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_usbdev.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/CH58x_usbhost.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH58x_usbhost.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/inc/ISP583.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/ISP583.h"
+        },
+        {
+          "path": "system/CH58x/SRC/StdPeriphDriver/libISP583.a",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/libISP583.a"
+        }
+      ]
+    },
+    "CH572": {
+      "package": "CH572EVT.ZIP",
+      "version": "V1.5 (2026-10-17)",
+      "page": "https://www.wch.cn/downloads/CH572EVT_ZIP.html",
+      "page_en": "https://www.wch-ic.com/downloads/CH572EVT_ZIP.html",
+      "source": {
+        "kind": "openwch",
+        "repo": "https://github.com/openwch/ch570",
+        "commit": "432b527f0aad18941e706a09b3810112ac34f175"
+      },
+      "tag": "wch/ch572/V1.5",
+      "files": [
+        {
+          "path": "system/CH572/SRC/Ld/Link.ld",
+          "from": "EVT/EXAM/SRC/Ld/Link.ld"
+        },
+        {
+          "path": "system/CH572/SRC/RVMSIS/core_riscv.h",
+          "from": "EVT/EXAM/SRC/RVMSIS/core_riscv.h"
+        },
+        {
+          "path": "system/CH572/SRC/Startup/startup_CH572.S",
+          "from": "EVT/EXAM/SRC/Startup/startup_CH572.S"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_clk.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_clk.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_cmp.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_cmp.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_flash.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_flash.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_gpio.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_gpio.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_i2c.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_i2c.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_keyscan.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_keyscan.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_pwm.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_pwm.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_pwr.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_pwr.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_spi.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_spi.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_sys.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_sys.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_timer.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_timer.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_uart.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_uart.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_usbdev.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_usbdev.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_usbhostBase.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_usbhostBase.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/CH57x_usbhostClass.c",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/CH57x_usbhostClass.c"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH572SFR.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH572SFR.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_clk.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_clk.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_cmp.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_cmp.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_common.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_common.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_flash.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_flash.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_gpio.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_gpio.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_i2c.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_i2c.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_keyscan.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_keyscan.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_pwm.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_pwm.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_pwr.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_pwr.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_spi.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_spi.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_sys.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_sys.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_timer.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_timer.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_uart.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_uart.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_usbdev.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_usbdev.h"
+        },
+        {
+          "path": "system/CH572/SRC/StdPeriphDriver/inc/CH57x_usbhost.h",
+          "from": "EVT/EXAM/SRC/StdPeriphDriver/inc/CH57x_usbhost.h"
+        }
+      ]
+    },
+    "CH573": {
+      "package": "CH573EVT.ZIP",
+      "version": "V2.6 (2025-04-17)",
+      "page": "https://www.wch.cn/downloads/CH573EVT_ZIP.html",
+      "page_en": "https://www.wch-ic.com/downloads/CH573EVT_ZIP.html",
+      "source": {
+        "kind": "history",
+        "commit": "ff386f8e9b888e4c12a56b3d648db2d87a07e21e",
+        "note": "WCH has no GitHub repository for the CH573: EVT/EXAM/SRC of CH573EVT.ZIP V2.6 (18535642 bytes), imported in this commit."
+      },
+      "tag": "wch/ch573/V2.6",
+      "files": [
+        {
+          "path": "system/CH573/SRC/Ld/Link.ld"
+        },
+        {
+          "path": "system/CH573/SRC/RVMSIS/core_riscv.c"
+        },
+        {
+          "path": "system/CH573/SRC/RVMSIS/core_riscv.h"
+        },
+        {
+          "path": "system/CH573/SRC/Startup/startup_CH573.S"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_adc.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_clk.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_flash.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_gpio.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_pwm.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_pwr.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_spi0.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_sys.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_timer0.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_timer1.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_timer2.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_timer3.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_uart0.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_uart1.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_uart2.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_uart3.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_usbdev.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_usbhostBase.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/CH57x_usbhostClass.c"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH573SFR.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_adc.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_clk.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_common.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_flash.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_gpio.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_pwm.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_pwr.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_spi.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_sys.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_timer.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_uart.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_usbdev.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/CH57x_usbhost.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/inc/ISP573.h"
+        },
+        {
+          "path": "system/CH573/SRC/StdPeriphDriver/libISP573.a"
+        }
+      ]
     }
   }
 }
