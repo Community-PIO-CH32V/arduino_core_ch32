@@ -18,6 +18,7 @@
 #define                         SPI_MODULE_ENABLED
 #define                         I2C_MODULE_ENABLED
 // #define                         TIM_MODULE_ENABLED
+#define                         PWM_MODULE_ENABLED   // analogWrite: PWM4-11, TMR0-3 (CH5xx)
 
 
 /* CH582F Pins (CH583 datasheet) */

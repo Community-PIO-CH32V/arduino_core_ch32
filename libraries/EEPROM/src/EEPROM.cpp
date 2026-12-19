@@ -64,6 +64,23 @@ EEPROMClass::~EEPROMClass() {
   end();
 }
 
+#if defined(CH5XX)
+uint32_t EEPROMClass::ReadOptionBytes()
+{
+  return 0;  // no Data0/Data1 option bytes on the CH5xx
+}
+
+void EEPROMClass::begin(void)
+{
+  if (_size == 0) {
+    _size = _capacity;
+    if (EEPROM_READ(EEPROM_CH5XX_START, _data, _size) != 0) {
+      memset(_data, 0xFF, _size);
+    }
+  }
+  _dirty = false;
+}
+#else
 uint32_t EEPROMClass::ReadOptionBytes()
 { // Read data0 and data1 option bytes
   // These bytes are special, as in that they are 16-bit words, each having their value in the first byte and the inverse value as second byte.
@@ -94,6 +111,8 @@ void EEPROMClass::begin(void)
 }
 
 
+#endif /* CH5XX */
+
 uint8_t * EEPROMClass::getDataPtr() {
   _dirty = true;
   return _size ? _data : nullptr;
@@ -123,6 +142,21 @@ void EEPROMClass::erase(void) {
 }
 
 
+#if defined(CH5XX)
+bool EEPROMClass::commit()
+{
+  if (!_dirty || _size == 0) {
+    return true;
+  }
+  uint32_t erase = (_size + EEPROM_MIN_ER_SIZE - 1) & ~(uint32_t)(EEPROM_MIN_ER_SIZE - 1);
+  if (EEPROM_ERASE(EEPROM_CH5XX_START, erase) != 0 ||
+      EEPROM_WRITE(EEPROM_CH5XX_START, _data, _size) != 0) {
+    return false;
+  }
+  _dirty = false;
+  return true;
+}
+#else
 bool EEPROMClass::commit()
 { // Write the _data array to the available area for option bytes
   // Based on example code https://github.com/cnlohr/ch32v003fun/tree/master/examples/optiondata by @cnlohr
@@ -200,6 +234,8 @@ bool EEPROMClass::commit()
   FLASH->CTLR|=CR_LOCK_Set;				// Lock flash memories again
   return(true);
 }
+
+#endif /* CH5XX */
 
 bool EEPROMClass::end() {
   bool retval;

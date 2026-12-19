@@ -57,6 +57,15 @@
 #define FLASH_KEY2                 ((uint32_t)0xCDEF89AB)
 
 
+#if defined(CH5XX)
+#ifndef EEPROM_CH5XX_SIZE
+#define EEPROM_CH5XX_SIZE  1024   // bytes, a multiple of 256 (the erase unit)
+#endif
+#ifndef EEPROM_CH5XX_START
+#define EEPROM_CH5XX_START 0      // data flash offset, a multiple of 256
+#endif
+#endif
+
 class EEPROMClass {
   public:
     EEPROMClass(void);
@@ -101,12 +110,17 @@ class EEPROMClass {
     uint8_t const & operator[](int const address) const {return getConstDataPtr()[address];}
 
   protected:
-#if defined(CH32VM00X) ||  defined(CH32X035)
+#if defined(CH5XX)
+    // the CH57x/CH58x data flash (EEPROM_READ/ERASE/WRITE of the ISP ROM
+    // library) from offset EEPROM_CH5XX_START; the top 512 bytes are WCH's
+    // default BLE bonding storage (SNV)
+    static constexpr size_t _capacity = EEPROM_CH5XX_SIZE;
+#elif defined(CH32VM00X) ||  defined(CH32X035)
     static constexpr size_t _capacity = 122;   // Option bytes available on CH32V002/V006, CH32X035/X033: 256- 16 = 240; 240/2=120, 2+120=122
 #else
     static constexpr size_t _capacity = 26;   // Option bytes available on CH32V003: 64 - 16 = 48; 48/2=24, 2+24=26
 #endif
-    uint8_t _data[_capacity];
+    uint8_t _data[_capacity] __attribute__((aligned(4)));  // the CH5xx ROM functions need 4-byte alignment
     bool _dirty = false;
     size_t _size = 0;
 };

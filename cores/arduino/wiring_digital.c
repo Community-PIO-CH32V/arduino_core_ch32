@@ -35,7 +35,8 @@ void pinMode(uint32_t ulPin, uint32_t ulMode)
   if (p != NC) {
     // If the pin that support PWM or DAC output, we need to turn it off
 #if (defined(DAC_MODULE_ENABLED) && !defined(DAC_MODULE_ONLY)) ||\
-    (defined(TIM_MODULE_ENABLED) && !defined(TIM_MODULE_ONLY))
+    (defined(TIM_MODULE_ENABLED) && !defined(TIM_MODULE_ONLY)) ||\
+    (defined(CH5XX) && defined(PWM_MODULE_ENABLED))
     if (is_pin_configured(p, g_anOutputPinConfigured)) {
 #if defined(DAC_MODULE_ENABLED) && !defined(DAC_MODULE_ONLY)
       if (pin_in_pinmap(p, PinMap_DAC)) {
@@ -47,6 +48,11 @@ void pinMode(uint32_t ulPin, uint32_t ulMode)
           pwm_stop(p);
         }
 #endif //TIM_MODULE_ENABLED && !TIM_MODULE_ONLY
+#if defined(CH5XX) && defined(PWM_MODULE_ENABLED)
+        if (ch5xx_pwm_pin(p)) {
+          ch5xx_pwm_stop(p);
+        }
+#endif
       {
         reset_pin_configured(p, g_anOutputPinConfigured);
       }

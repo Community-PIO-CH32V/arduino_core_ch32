@@ -86,6 +86,117 @@ uint16_t adc_read_value(PinName pin, uint32_t resolution)
 }
 #endif /* ADC_MODULE_ENABLED */
 
+#if defined(PWM_MODULE_ENABLED)
+/* analogWrite on the CH5xx (the CH32 path needs HardwareTimer):
+   - PWM4..PWM11: 8-bit PWM unit, one clock divider for all channels,
+     255 clocks per cycle so that 255 is fully on: Fsys / div / 255
+     (60 MHz: 920 Hz .. 235 kHz)
+   - TMR0..TMR3: 26-bit PWM, own frequency and full resolution */
+typedef struct {
+  PinName pin;
+  uint8_t unit;     /* 0..3 = TMR0..3, 4..11 = PWM4..11 */
+} ch5xx_pwm_pin_t;
+
+static const ch5xx_pwm_pin_t ch5xx_pwm_pins[] = {
+  {PA_9, 0}, {PA_10, 1}, {PA_11, 2}, {PB_22, 3},
+  {PA_12, 4}, {PA_13, 5}, {PB_0, 6}, {PB_4, 7},
+  {PB_6, 8}, {PB_7, 9}, {PB_14, 10}, {PB_23, 11},
+};
+
+static int ch5xx_pwm_unit(PinName pin)
+{
+  for (unsigned i = 0; i < sizeof(ch5xx_pwm_pins) / sizeof(ch5xx_pwm_pins[0]); i++) {
+    if (ch5xx_pwm_pins[i].pin == pin) {
+      return ch5xx_pwm_pins[i].unit;
+    }
+  }
+  return -1;
+}
+
+typedef struct {
+  volatile uint8_t CTRL_MOD;
+  volatile uint8_t RESERVED0;
+  volatile uint8_t INTER_EN;
+  volatile uint8_t RESERVED1;
+  volatile uint8_t RESERVED2[2];
+  volatile uint8_t INT_FLAG;
+  volatile uint8_t FIFO_COUNT;
+  volatile uint32_t COUNT;
+  volatile uint32_t CNT_END;
+  volatile uint32_t FIFO;
+} ch5xx_tmr_t;
+
+static ch5xx_tmr_t *const ch5xx_tmr[4] = {
+  (ch5xx_tmr_t *)0x40002000, (ch5xx_tmr_t *)0x40002400,
+  (ch5xx_tmr_t *)0x40002800, (ch5xx_tmr_t *)0x40002C00,
+};
+
+bool ch5xx_pwm_pin(PinName pin)
+{
+  return ch5xx_pwm_unit(pin) >= 0;
+}
+
+void ch5xx_pwm_write(PinName pin, uint32_t value, uint32_t resolution, uint32_t freq)
+{
+  int unit = ch5xx_pwm_unit(pin);
+  if (unit < 0 || freq == 0) {
+    return;
+  }
+  uint32_t max = (resolution >= 32) ? 0xFFFFFFFFUL : ((1UL << resolution) - 1);
+  if (value > max) {
+    value = max;
+  }
+  pin_function(pin, CH_PIN_DATA(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_PP, 0, 0));
+
+  if (unit < 4) {
+    ch5xx_tmr_t *tmr = ch5xx_tmr[unit];
+    uint32_t cycle = SystemCoreClock / freq;
+    if (cycle > 0x3FFFFFF) {
+      cycle = 0x3FFFFFF;
+    } else if (cycle < 2) {
+      cycle = 2;
+    }
+    uint32_t width = (uint32_t)(((uint64_t)value * cycle + max / 2) / max);
+    if (tmr->CNT_END != cycle || !(tmr->CTRL_MOD & RB_TMR_OUT_EN)) {
+      tmr->CTRL_MOD = RB_TMR_ALL_CLEAR;
+      tmr->CTRL_MOD = 0;  /* release the clear: it also discards FIFO writes */
+      tmr->CNT_END = cycle;
+      tmr->FIFO = width;
+      /* PWM mode, active high, each value once (the last one is kept) */
+      tmr->CTRL_MOD = RB_TMR_COUNT_EN | RB_TMR_OUT_EN;
+    } else {
+      tmr->FIFO = width;
+    }
+    return;
+  }
+
+  uint32_t div = (SystemCoreClock / 255 + freq / 2) / freq;
+  if (div < 1) {
+    div = 1;
+  } else if (div > 256) {
+    div = 256;
+  }
+  R8_PWM_CLOCK_DIV = (uint8_t)div;     /* 0 = 256 */
+  R8_PWM_CONFIG = (R8_PWM_CONFIG & ~RB_PWM_CYC_MOD) | RB_PWM_CYCLE_SEL;  /* 8 bits, 255 clocks */
+  uint8_t ch = (uint8_t)(1U << (unit - 4));
+  ((volatile uint8_t *)&R8_PWM4_DATA)[unit - 4] = (uint8_t)((value * 255 + max / 2) / max);
+  R8_PWM_POLAR &= ~ch;
+  R8_PWM_OUT_EN |= ch;
+}
+
+void ch5xx_pwm_stop(PinName pin)
+{
+  int unit = ch5xx_pwm_unit(pin);
+  if (unit < 0) {
+    return;
+  } else if (unit < 4) {
+    ch5xx_tmr[unit]->CTRL_MOD = RB_TMR_ALL_CLEAR;
+  } else {
+    R8_PWM_OUT_EN &= ~(1U << (unit - 4));
+  }
+}
+#endif /* PWM_MODULE_ENABLED */
+
 #ifdef __cplusplus
 }
 #endif

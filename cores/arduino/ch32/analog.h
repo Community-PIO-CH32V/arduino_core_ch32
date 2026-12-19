@@ -68,6 +68,12 @@ void pwm_start(PinName pin, uint32_t clock_freq, uint32_t value, TimerCompareFor
 void pwm_stop(PinName pin);
 #endif
 
+#if defined(CH5XX) && defined(PWM_MODULE_ENABLED)
+bool ch5xx_pwm_pin(PinName pin);
+void ch5xx_pwm_write(PinName pin, uint32_t value, uint32_t resolution, uint32_t freq);
+void ch5xx_pwm_stop(PinName pin);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

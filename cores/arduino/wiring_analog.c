@@ -24,7 +24,8 @@ extern "C" {
 #endif
 
 #if (defined(DAC_MODULE_ENABLED) && !defined(DAC_MODULE_ONLY)) ||\
-    (defined(TIM_MODULE_ENABLED) && !defined(TIM_MODULE_ONLY))
+    (defined(TIM_MODULE_ENABLED) && !defined(TIM_MODULE_ONLY)) ||\
+    (defined(CH5XX) && defined(PWM_MODULE_ENABLED))
 //This is the list of the IOs configured
 uint32_t g_anOutputPinConfigured[MAX_NB_PORT] = {0};
 #endif
@@ -165,6 +166,12 @@ void analogWrite(uint32_t ulPin, uint32_t ulValue)
         pwm_start(p, _writeFreq, ulValue, _internalWriteResolution);
       } else
 #endif /* TIM_MODULE_ENABLED && !TIM_MODULE_ONLY */
+#if defined(CH5XX) && defined(PWM_MODULE_ENABLED)
+      if (ch5xx_pwm_pin(p)) {
+        set_pin_configured(p, g_anOutputPinConfigured);
+        ch5xx_pwm_write(p, ulValue, _writeResolution, _writeFreq);
+      } else
+#endif
       {
         //DIGITAL PIN ONLY
         // Defaults to digital write
