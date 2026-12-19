@@ -42,6 +42,7 @@
 #include "PinAF_ch32yyxx.h"
 
 #if !defined(WIRE_I3C)
+#include "Arduino.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -224,11 +225,45 @@ void i2c_custom_init(i2c_t *obj, uint32_t timing, uint32_t addressingMode, uint3
   }
 }
 
-/**
-  * @brief  Initialize and setup GPIO and I2C peripheral
-  * @param  obj : pointer to i2c_t structure
-  * @retval none
-  */
+static inline uint32_t stop_counter(void)
+{
+#if defined(CH32V10x)
+  return *(volatile uint32_t *)SYSTICK_CNTL;
+#else
+  return (uint32_t)SysTick->CNT;
+#endif
+}
+
+// Disabling or resetting I2C while STOP is pending can strand the bus.
+static bool wait_for_stop(i2c_t *obj)
+{
+  if (!(obj->i2c->CTLR1 & I2C_CTLR1_STOP))
+    return true;
+
+  // GetTick() needs interrupts. Accumulate raw SysTick counts across the
+  // 1 ms reloads, with a finite poll budget even if SysTick is stopped.
+#if defined(CH32V10x)
+  uint32_t period = *(volatile uint32_t *)SYSTICK_CMPL + 1U;
+#else
+  uint32_t period = (uint32_t)SysTick->CMP + 1U;
+#endif
+  uint32_t previous = stop_counter();
+  uint32_t remaining = period * I2C_TIMEOUT_TICK;
+  uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
+  while (obj->i2c->CTLR1 & I2C_CTLR1_STOP) {
+    uint32_t current = stop_counter();
+    uint32_t elapsed = current - previous;
+    if (current < previous)
+      elapsed += period;
+    if (elapsed >= remaining || polls-- == 0)
+      return false;
+    remaining -= elapsed;
+    previous = current;
+  }
+  return true;
+}
+
+/** @brief Disable callbacks and release only the peripheral we own. */
 void i2c_deinit(i2c_t *obj)
 {
   // MMOLE TODO: Disable I2C interrupts
@@ -310,22 +345,6 @@ static i2c_status_e i2c_wait_for_event(I2C_TypeDef *i2c, uint32_t event, i2c_sta
   }
 }
 
-// The previous transfer returns right after requesting STOP. Until the
-// hardware has sent it, CTLR1.STOP stays set, and a read-modify-write of
-// CTLR1 (ACK, START) can write it back just after the hardware cleared it.
-// That second STOP then ends the next transfer after its address byte.
-static bool i2c_wait_stop_sent(I2C_TypeDef *i2c)
-{
-  uint32_t start = GetTick();
-  uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
-  while (i2c->CTLR1 & I2C_CTLR1_STOP) {
-    if ((uint32_t)GetTick() - start > I2C_TIMEOUT_TICK || polls-- == 0) {
-      return false;
-    }
-  }
-  return true;
-}
-
 static i2c_status_e i2c_start_address(I2C_TypeDef *i2c, uint8_t address, uint8_t direction)
 {
   I2C_GenerateSTART(i2c, ENABLE);
@@ -361,7 +380,7 @@ i2c_status_e i2c_master_write(i2c_t *obj, uint8_t dev_address,
 
 
   I2C_TypeDef *i2c = obj->handle.Instance;
-  if (!i2c_wait_stop_sent(i2c)) {
+  if (!wait_for_stop(obj)) {
     return I2C_TIMEOUT;
   }
   I2C_AcknowledgeConfig(i2c, ENABLE);
@@ -553,7 +572,7 @@ i2c_status_e i2c_master_read(i2c_t *obj, uint8_t dev_address, uint8_t *data, uin
 {
   i2c_status_e ret = I2C_OK;
   I2C_TypeDef *i2c = obj->handle.Instance;
-  if (!i2c_wait_stop_sent(i2c)) {
+  if (!wait_for_stop(obj)) {
     return I2C_TIMEOUT;
   }
   ret = i2c_start_address(i2c, dev_address, I2C_Direction_Receiver);
