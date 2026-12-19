@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 #ifndef CH32V10x
-#if defined(CH573)
+#if (defined(CH573) || defined(CH58x))
 void systick_init(void)
 {
     SetSysClock(CLK_SOURCE_PLL_60MHz);

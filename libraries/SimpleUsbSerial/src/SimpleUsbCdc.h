@@ -6,6 +6,10 @@
 #if defined (CH573)
 #include "CH573SFR.h"
 #include "core_riscv.h"
+#elif defined (CH58x)
+#include "CH583SFR.h"
+#include "core_riscv.h"
+#include "ISP583.h"
 #elif defined (CH572)
 #include "CH572SFR.h"
 #include "core_riscv.h"

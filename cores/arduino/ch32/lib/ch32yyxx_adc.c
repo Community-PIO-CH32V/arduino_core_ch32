@@ -23,6 +23,9 @@
 #elif defined(CH573)
 #include "CH573_adc.c"
 
+#elif defined(CH58x)
+#include "CH58x_adc.c"
+
 #endif
 
 

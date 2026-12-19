@@ -31,6 +31,11 @@
 #include "CH573.c"
 #endif
 
+#if defined(CH58x)
+#include "CH58x_sys.c"
+#include "CH58x.c"
+#endif
+
 #if defined(CH572)
 #include "CH572_sys.c"
 #include "CH572.c"

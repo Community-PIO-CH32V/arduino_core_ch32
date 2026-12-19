@@ -33,4 +33,8 @@
 #include "CH573_clk.h"
 #endif
 
+#if defined (CH58x)
+#include "CH58x_clk.h"
+#endif
+
 #endif /*   __CH32YYXX_TIM_H_ */

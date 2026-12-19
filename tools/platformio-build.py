@@ -66,11 +66,11 @@ chip_series = get_chip_series()
 chip = board.get(SECTION + "chip", chip_series)
 SYSTEM_DIR = join(FRAMEWORK_DIR, "system", chip_series)
 
-# The core sets the clock itself, 60 MHz on the CH572 and CH573
+# The core sets the clock itself, 60 MHz on the CH572, CH573 and CH58x
 # (systick_init in cores/arduino/ch32/hw_config.c), not the board's f_cpu.
 # FREQ_SYS is that clock for WCH's driver (mDelayuS); CH572_common.h
 # otherwise assumes 100 MHz.
-core_clock = {"CH572": 60000000, "CH573": 60000000}.get(chip_series)
+core_clock = {"CH572": 60000000, "CH573": 60000000, "CH58x": 60000000}.get(chip_series)
 f_cpu = core_clock or int(str(board.get("build.f_cpu", "0")).rstrip("UuLl"))
 
 machine_flags = [

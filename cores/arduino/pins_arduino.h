@@ -141,7 +141,7 @@ PinName analogInputToPinName(uint32_t pin);
 
 #define analogInPinToBit(p)         (CH_GPIO_PIN(digitalPinToPinName(p)))
 
-#if !defined(CH573) && !defined(CH572)
+#if !defined(CH573) && !defined(CH58x) && !defined(CH572)
 #define portOutputRegister(P)       (&(P->OUTDR))
 #define portInputRegister(P)        (&(P->INDR))
 

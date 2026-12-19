@@ -34,3 +34,7 @@
 #if defined (CH573)
 #include "CH573_flash.c"
 #endif
+
+#if defined (CH58x)
+#include "CH58x_flash.c"
+#endif

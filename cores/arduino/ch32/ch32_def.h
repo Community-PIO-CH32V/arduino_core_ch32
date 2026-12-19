@@ -40,6 +40,8 @@
 #include "ch32v00X.h"
 #elif defined(CH573)
 #include "CH573.h"
+#elif defined(CH58x)
+#include "CH58x.h"
 #elif defined(CH572)
 #include "CH572.h"
 #else 

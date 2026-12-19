@@ -30,6 +30,10 @@
 #include "CH573_gpio.c"
 #endif
 
+#if defined(CH58x)
+#include "CH58x_gpio.c"
+#endif
+
 #if defined(CH572)
 #include "CH572_gpio.c"
 #endif

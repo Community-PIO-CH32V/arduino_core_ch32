@@ -33,7 +33,7 @@ extern const uint32_t pin_map[16];
 extern const uint32_t pin_map[8];
 #elif defined(CH32X035)
 extern const uint32_t pin_map[24];
-#elif defined(CH573)
+#elif (defined(CH573) || defined(CH58x))
 extern const uint32_t pin_map[24];
 #elif defined(CH572)
 extern const uint32_t pin_map[12];

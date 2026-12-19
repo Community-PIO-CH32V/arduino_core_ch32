@@ -185,6 +185,43 @@ void __attribute__((weak)) SysTick_Handler(void)
 
 #endif
 
+#if defined (CH58x)
+
+/* QingKe V4A SysTick (core_riscv.h): 64-bit CNT and CMP. SysTick_Config()
+ * counts up from 0 to CMP and reloads (CTLR.MODE = 0, STRE = 1). */
+uint32_t getCurrentMicros(void)
+{
+  uint64_t m0 = GetTick();
+  uint64_t u0 = SysTick->CNT;
+  uint64_t m1 = GetTick();
+  uint64_t u1 = SysTick->CNT; // the SysTick interrupt may have come in between
+
+  uint64_t tms = SysTick->CMP + 1;
+
+  if (m1 != m0) {
+    return (m1 * 1000 + (u1 * 1000) / tms);
+  } else {
+    return (m0 * 1000 + (u0 * 1000) / tms);
+  }
+}
+
+/*********************************************************************
+ * @fn      SysTick_Handler
+ *
+ * @brief   This function handles systick interrupt.
+ *
+ * @return  none
+ */
+void SysTick_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast"))) __attribute__((section(".highcode")));
+void __attribute__((weak)) SysTick_Handler(void)
+{
+  msTick+=TICK_FREQ_1KHz;
+  SysTick->SR = 0;
+  osSystickHandler();
+}
+
+#endif
+
 #if defined (CH572)
 
 #define SYSTICK_CNTL    (0xE000F008)   

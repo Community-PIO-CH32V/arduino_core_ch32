@@ -26,6 +26,9 @@
 #elif defined(CH573)
 #include "CH573_adc.h"
 
+#elif defined(CH58x)
+#include "CH58x_adc.h"
+
 #endif
 
 #endif /*   _CH32YYXX_ADC_H_ */

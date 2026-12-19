@@ -37,6 +37,8 @@
 
   #elif defined(CH573)
       #define  COM_STARTUP_FILE  "startup_CH573.S"
+  #elif defined(CH58x)
+      #define  COM_STARTUP_FILE  "startup_CH583.S"
   #elif defined(CH572)
       #define  COM_STARTUP_FILE  "startup_CH572.S"
   #else

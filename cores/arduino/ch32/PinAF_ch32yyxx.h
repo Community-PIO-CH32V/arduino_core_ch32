@@ -34,6 +34,10 @@
 #include "../../../variants/CH573/PinAF_CH573.h"
 #endif
 
+#if defined(CH58x)
+#include "../../../variants/CH58x/PinAF_CH58x.h"
+#endif
+
 #if defined(CH572)
 #include "../../../variants/CH572/PinAF_CH572.h"
 #endif

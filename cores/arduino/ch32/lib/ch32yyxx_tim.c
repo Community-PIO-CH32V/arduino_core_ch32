@@ -29,3 +29,7 @@
 #if defined (CH573)
 #include "CH573_clk.c"
 #endif
+
+#if defined (CH58x)
+#include "CH58x_clk.c"
+#endif
