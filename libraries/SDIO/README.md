@@ -35,8 +35,13 @@ Use one instance and call it from ordinary foreground code with interrupts
 enabled. Transfers poll the FIFO with hardware flow control, allowing USB
 interrupts to run. Data and command CRC errors and timeouts are reported through
 `error()`, with the corresponding register bits in `status()`. `lastCommand()`
-and `response()` provide command diagnostics. A failed data transfer requires
-`begin()` again; close files and end the volume before reinitializing.
+and `response()` provide command diagnostics.
+
+After a transfer fails, close all files, call `volume.end()`, then call
+`card.begin()` again. Successful reinitialization restores card access.
+If a write failed, the driver cannot tell which sectors in the failed burst
+(up to 64 sectors, or 32 KiB) reached the card. Earlier bursts are not rolled
+back. After remounting, verify the affected data before relying on it.
 
 Single-sector transfers use CMD17/CMD24. For consecutive sectors, the driver
 uses CMD18/CMD25 in bursts of up to 64 sectors (32 KiB) and ends each burst
