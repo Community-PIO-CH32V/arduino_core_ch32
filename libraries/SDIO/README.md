@@ -37,8 +37,10 @@ interrupts to run. Data and command CRC errors and timeouts are reported through
 `error()`, with the corresponding register bits in `status()`. `lastCommand()`
 and `response()` provide command diagnostics.
 
-After a transfer fails, close all files, call `volume.end()`, then call
-`card.begin()` again. Successful reinitialization restores card access.
+After a transfer fails, close all files and call `volume.end()`. Reinitialize
+the card with the original bus width. Use `card.begin(false)` for one-bit mode
+or `card.begin()` for four-bit mode. Successful reinitialization restores
+card access.
 If a write failed, the driver cannot tell which sectors in the failed burst
 (up to 64 sectors, or 32 KiB) reached the card. Earlier bursts are not rolled
 back. After remounting, verify the affected data before relying on it.
