@@ -16,8 +16,24 @@ bool CH32PSRAM::begin() {
       (SystemCoreClock != 100000000 && SystemCoreClock != 200000000)) {
     return false;
   }
-  const uint32_t chip = *(volatile uint32_t *)chipIdAddress;
-  if ((chip & chipIdMask) != supportedChipId) {
+  // The datasheet's PSRAM per package: RET6 4 MiB (32 Mbit), WEU6 and VET6
+  // 8 MiB (64 Mbit). The chip IDs are those of WCH's DBGMCU_GetCHIPID().
+  static const struct {
+    uint32_t chipId, capacity, capCfg;
+  } chips[] = {
+      {0x46750002u, 4u * 1024 * 1024, PSRAM_CAPCFG_32M}, // CH32V467RET6
+      {0x46740001u, 8u * 1024 * 1024, PSRAM_CAPCFG_64M}, // CH32V467WEU6
+      {0x46730000u, 8u * 1024 * 1024, PSRAM_CAPCFG_64M}, // CH32V467VET6
+  };
+  const uint32_t chip = *(volatile uint32_t *)chipIdAddress & chipIdMask;
+  uint32_t capCfg = 0, capacity = 0;
+  for (const auto &c : chips) {
+    if (c.chipId == chip) {
+      capCfg = c.capCfg;
+      capacity = c.capacity;
+    }
+  }
+  if (!capacity) {
     return false;
   }
   if (_ready) {
@@ -30,9 +46,9 @@ bool CH32PSRAM::begin() {
   RCC_HBPeriphResetCmd(RCC_HBPeriph_PSRAM, ENABLE);
   RCC_HBPeriphResetCmd(RCC_HBPeriph_PSRAM, DISABLE);
 
-  // Select 32 Mbit and leave low-power mode. Both supported HCLK settings
+  // Select the capacity and leave low-power mode. Both supported HCLK settings
   // retain the 200 MHz system PLL used by WCH's reference configuration.
-  PSRAM->CTLR = PSRAM_CAPCFG_32M | PSRAM_EXIT_LPMD;
+  PSRAM->CTLR = capCfg | PSRAM_EXIT_LPMD;
   // TIMING fields: trc=20, tcph=12, txlpd=7, from the 200 MHz EVT example.
   PSRAM->TIMING = 20u | (12u << 16) | (7u << 24);
   // Constructors run before Arduino's SysTick setup. Execute at least one
@@ -51,6 +67,7 @@ bool CH32PSRAM::begin() {
   if (!writeModeRegister(0, mr0ReadLatency)) {
     return false;
   }
+  _capacity = capacity;
   _ready = true;
   return true;
 #else
@@ -63,7 +80,7 @@ bool CH32PSRAM::begin() {
  * @brief Get the initialized capacity.
  * @return Capacity in bytes, or zero before successful initialization.
  */
-uint32_t CH32PSRAM::size() const { return _ready ? capacity : 0; }
+uint32_t CH32PSRAM::size() const { return _ready ? _capacity : 0; }
 
 /**
  * @brief Get the memory mapping, or nullptr before successful initialization.
