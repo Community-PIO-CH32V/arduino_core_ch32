@@ -1484,3 +1484,115 @@ adafruit_jaywalk.menu.upload_method.ispMethod=WCH-ISP
 adafruit_jaywalk.menu.upload_method.ispMethod.upload.protocol=
 adafruit_jaywalk.menu.upload_method.ispMethod.upload.options=
 adafruit_jaywalk.menu.upload_method.ispMethod.upload.tool=wchisp
+
+
+##############################################################################
+## XPU Labs Petros CH32V467
+
+xpulabs_petros_ch32v467.name=XPU Labs Petros CH32V467
+xpulabs_petros_ch32v467.build.core=arduino
+xpulabs_petros_ch32v467.build.series=CH32V4x7
+xpulabs_petros_ch32v467.build.chip=CH32V467
+xpulabs_petros_ch32v467.build.board=XPULABS_PETROS_CH32V467
+xpulabs_petros_ch32v467.build.variant=CH32V4x7/XPULABS_PETROS_CH32V467
+xpulabs_petros_ch32v467.build.variant_h=variant_XPULABS_PETROS_CH32V467.h
+xpulabs_petros_ch32v467.build.mcu=QingKe-V3V
+xpulabs_petros_ch32v467.build.march=rv32imac
+xpulabs_petros_ch32v467.build.mabi=ilp32
+xpulabs_petros_ch32v467.build.ch_extra_lib=
+xpulabs_petros_ch32v467.build.math_lib_gcc=-lm
+xpulabs_petros_ch32v467.build.IQ_math_RV32=
+xpulabs_petros_ch32v467.build.f_cpu=100000000
+xpulabs_petros_ch32v467.build.flags.clock=-DF_CPU=100000000 -DHSE_VALUE=25000000
+xpulabs_petros_ch32v467.build.extra_flags=-DWIRE_I3C -DOPT_I2C_SLAVE=1
+xpulabs_petros_ch32v467.build.usb_flags=
+xpulabs_petros_ch32v467.upload.maximum_size=524288
+xpulabs_petros_ch32v467.upload.maximum_data_size=203776
+xpulabs_petros_ch32v467.debug.tool=gdb-WCH_LinkE
+
+
+# Clock Select
+xpulabs_petros_ch32v467.menu.clock.100MHz=100 MHz (hardware I2C)
+xpulabs_petros_ch32v467.menu.clock.100MHz.build.f_cpu=100000000
+xpulabs_petros_ch32v467.menu.clock.100MHz.build.flags.clock=-DF_CPU=100000000 -DHSE_VALUE=25000000
+xpulabs_petros_ch32v467.menu.clock.200MHz=200 MHz (I3C Wire unavailable)
+xpulabs_petros_ch32v467.menu.clock.200MHz.build.f_cpu=200000000
+xpulabs_petros_ch32v467.menu.clock.200MHz.build.flags.clock=-DF_CPU=200000000 -DHSE_VALUE=25000000
+
+
+# USB support
+xpulabs_petros_ch32v467.menu.usb.none=None
+xpulabs_petros_ch32v467.menu.usb.none.build.usb_flags=
+xpulabs_petros_ch32v467.menu.usb.tinyusb_usbhs1=Adafruit TinyUSB on USBHS1
+xpulabs_petros_ch32v467.menu.usb.tinyusb_usbhs1.build.usb_flags=-DUSBCON -DUSE_TINYUSB "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
+
+
+# Serial port selection
+xpulabs_petros_ch32v467.menu.xserial.boardDefault=Serial=Board Default
+xpulabs_petros_ch32v467.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
+xpulabs_petros_ch32v467.menu.xserial.serial1=Serial=Serial1 (WCH-LinkE, PA9/PA10)
+xpulabs_petros_ch32v467.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1
+xpulabs_petros_ch32v467.menu.xserial.serial2=Serial=Serial2 (PA2/PA3)
+xpulabs_petros_ch32v467.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
+xpulabs_petros_ch32v467.menu.xserial.serialMulti=Multiple (Serial1-Serial2)
+xpulabs_petros_ch32v467.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
+xpulabs_petros_ch32v467.menu.xserial.none=No Serial (smallest sketch)
+xpulabs_petros_ch32v467.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
+
+
+# Upload menu
+xpulabs_petros_ch32v467.menu.upload_method.swdMethod=WCH-SWD
+xpulabs_petros_ch32v467.menu.upload_method.swdMethod.upload.protocol=
+xpulabs_petros_ch32v467.menu.upload_method.swdMethod.upload.options=
+xpulabs_petros_ch32v467.menu.upload_method.swdMethod.upload.tool=WCH_linkE
+xpulabs_petros_ch32v467.menu.upload_method.ispMethod=WCH-ISP
+xpulabs_petros_ch32v467.menu.upload_method.ispMethod.upload.protocol=
+xpulabs_petros_ch32v467.menu.upload_method.ispMethod.upload.options=
+xpulabs_petros_ch32v467.menu.upload_method.ispMethod.upload.tool=wchisp
+
+
+# Optimizations
+xpulabs_petros_ch32v467.menu.opt.osstd=Smallest (-Os default)
+xpulabs_petros_ch32v467.menu.opt.osstd.build.flags.optimize=-Os
+xpulabs_petros_ch32v467.menu.opt.oslto=Smallest (-Os) with LTO
+xpulabs_petros_ch32v467.menu.opt.oslto.build.flags.optimize=-Os -flto
+xpulabs_petros_ch32v467.menu.opt.o1std=Fast (-O1)
+xpulabs_petros_ch32v467.menu.opt.o1std.build.flags.optimize=-O1
+xpulabs_petros_ch32v467.menu.opt.o1lto=Fast (-O1) with LTO
+xpulabs_petros_ch32v467.menu.opt.o1lto.build.flags.optimize=-O1 -flto
+xpulabs_petros_ch32v467.menu.opt.o2std=Faster (-O2)
+xpulabs_petros_ch32v467.menu.opt.o2std.build.flags.optimize=-O2
+xpulabs_petros_ch32v467.menu.opt.o2lto=Faster (-O2) with LTO
+xpulabs_petros_ch32v467.menu.opt.o2lto.build.flags.optimize=-O2 -flto
+xpulabs_petros_ch32v467.menu.opt.o3std=Fastest (-O3)
+xpulabs_petros_ch32v467.menu.opt.o3std.build.flags.optimize=-O3
+xpulabs_petros_ch32v467.menu.opt.o3lto=Fastest (-O3) with LTO
+xpulabs_petros_ch32v467.menu.opt.o3lto.build.flags.optimize=-O3 -flto
+xpulabs_petros_ch32v467.menu.opt.ogstd=Debug (-Og)
+xpulabs_petros_ch32v467.menu.opt.ogstd.build.flags.optimize=-Og
+xpulabs_petros_ch32v467.menu.opt.o0std=No Optimization (-O0)
+xpulabs_petros_ch32v467.menu.opt.o0std.build.flags.optimize=-O0
+
+
+# Debug information
+xpulabs_petros_ch32v467.menu.dbg.none=None
+xpulabs_petros_ch32v467.menu.dbg.none.build.flags.debug=-DNDEBUG
+xpulabs_petros_ch32v467.menu.dbg.enable_sym=Symbols Enabled (-g)
+xpulabs_petros_ch32v467.menu.dbg.enable_sym.build.flags.debug=-g -DNDEBUG
+xpulabs_petros_ch32v467.menu.dbg.enable_log=Core logs Enabled
+xpulabs_petros_ch32v467.menu.dbg.enable_log.build.flags.debug=
+xpulabs_petros_ch32v467.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
+xpulabs_petros_ch32v467.menu.dbg.enable_all.build.flags.debug=-g
+
+
+# C Runtime Library
+xpulabs_petros_ch32v467.menu.rtlib.nano=Newlib Nano (default)
+xpulabs_petros_ch32v467.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
+xpulabs_petros_ch32v467.menu.rtlib.nanofp=Newlib Nano + Float Printf
+xpulabs_petros_ch32v467.menu.rtlib.nanofp.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -u _printf_float
+xpulabs_petros_ch32v467.menu.rtlib.nanofs=Newlib Nano + Float Scanf
+xpulabs_petros_ch32v467.menu.rtlib.nanofs.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -u _scanf_float
+xpulabs_petros_ch32v467.menu.rtlib.nanofps=Newlib Nano + Float Printf/Scanf
+xpulabs_petros_ch32v467.menu.rtlib.nanofps.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -u _printf_float -u _scanf_float
+xpulabs_petros_ch32v467.menu.rtlib.full=Newlib Standard
+xpulabs_petros_ch32v467.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
