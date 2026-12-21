@@ -2,7 +2,8 @@
 
 #include <Arduino.h>
 
-/** Internal hardware setup for the CH32V467RET6's 4 MiB PSRAM.
+/** Internal hardware setup for the CH32V467's PSRAM: 4 MiB in the RET6,
+ * 8 MiB in the WEU6 and VET6.
  * The core owns this memory as a heap; applications use pmalloc()/pcalloc().
  */
 class CH32PSRAM {
@@ -14,10 +15,8 @@ public:
 
 private:
   static constexpr uintptr_t memoryAddress = 0x80000000u; ///< PSRAM mapping.
-  static constexpr uint32_t capacity = 4 * 1024 * 1024; ///< Capacity in bytes.
   static constexpr uintptr_t chipIdAddress = 0x1ffff704u; ///< Chip identifier.
   static constexpr uint32_t chipIdMask = 0xffff000fu; ///< Device/package bits.
-  static constexpr uint32_t supportedChipId = 0x46750002u; ///< CH32V467RET6.
   static constexpr uint32_t commandPollLimit =
       1000000;                                        ///< Bounded busy polling.
   static constexpr uint16_t mr0ReadLatency = 4u << 2; ///< EVT read latency.
@@ -25,4 +24,5 @@ private:
   bool waitReady();
   bool writeModeRegister(uint8_t address, uint16_t value);
   bool _ready = false; ///< True after successful initialization.
+  uint32_t _capacity = 0; ///< Capacity in bytes of the fitted chip.
 };

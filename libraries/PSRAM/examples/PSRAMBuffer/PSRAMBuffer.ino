@@ -9,7 +9,7 @@ void setup() {
   Serial.print("Adafruit Metro CH32V467 PSRAM buffer example\n\r");
 
   if (!getPSRAMSize()) {
-    Serial.print("PSRAM is unavailable. Use a CH32V467RET6 with a 200 MHz system PLL and 100 or 200 MHz HCLK.\n\r");
+    Serial.print("PSRAM is unavailable. Use a CH32V467 with a 200 MHz system PLL and 100 or 200 MHz HCLK.\n\r");
     return;
   }
 

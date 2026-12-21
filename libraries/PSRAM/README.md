@@ -1,6 +1,7 @@
 # CH32 PSRAM allocation
 
-The CH32V467RET6 provides 4 MiB of in-package PSRAM. The core initializes it
+The CH32V467 provides in-package PSRAM: 4 MiB in the RET6, 8 MiB in the
+WEU6 and VET6. The core selects the size from the chip ID. The core initializes it
 before `setup()` and also on the first allocation, so global constructors can
 use it without an explicit `begin()` call. Both Metro CH32V467 clock options
 are supported: a 200 MHz system PLL with 100 or 200 MHz HCLK.

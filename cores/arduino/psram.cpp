@@ -14,7 +14,7 @@ CH32PSRAM hardware;
 tlsf_t heap;
 size_t initialFree;
 constexpr uintptr_t psramBase = 0x80000000u;
-constexpr size_t psramBytes = 4 * 1024 * 1024;
+size_t psramBytes = 0; // the fitted chip's capacity, set by psramInit()
 
 // QingKe V3V gates interrupts in GINTENR, not the standard mstatus MIE bit.
 // Preserve the caller's state, including calls made with interrupts disabled.
@@ -93,6 +93,7 @@ bool psramInit(void) {
     return false;
   }
   HeapLock lock;
+  psramBytes = hardware.size();
   heap = tlsf_create_with_pool((void *)psramBase, psramBytes, psramBytes);
   if (heap) {
     initialFree = freeBytes();
@@ -105,7 +106,7 @@ bool psramInit(void) {
 
 void *pmalloc(size_t size) {
 #if defined(CH32V467)
-  if (!size || size >= psramBytes || !psramInit()) {
+  if (!size || !psramInit() || size >= psramBytes) {
     return nullptr;
   }
   HeapLock lock;
