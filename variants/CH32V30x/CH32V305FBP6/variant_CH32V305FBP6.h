@@ -123,6 +123,11 @@
 #if defined(SERIAL_UART_INSTANCE) && (SERIAL_UART_INSTANCE == 2 || SERIAL_UART_INSTANCE > 3)
   #error "CH32V305FBP6 only supports Serial1 and Serial3"
 #endif
+#if defined(CFG_TUD_WCH_USBIP_USBFS) && CFG_TUD_WCH_USBIP_USBFS
+  // USBFS is on PA11/PA12, which the TSSOP20 package does not have. Both USB sockets
+  // of the board are wired to PB6/PB7, the USBHS port.
+  #error "CH32V305FBP6 has no USBFS pins: select Tools > USB support > Adafruit TinyUSB with USBHS"
+#endif
 
 // Default pins for each hardware serial port.
 #ifndef PIN_SERIAL1_RX

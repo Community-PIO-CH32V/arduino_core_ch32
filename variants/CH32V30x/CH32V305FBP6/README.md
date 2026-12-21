@@ -1,6 +1,6 @@
 ## CH32V305FBP6 (WCH CH32V305F-R0 EVT board) ##
 
-Select **Tools > Board > CH32V30x** and **Tools > Chip Select > CH32V305FBP6 EVT (CH32V305F-R0)**.
+Select **Tools > Board > CH32V30x** and **Tools > Board select > CH32V305FBP6 EVT (CH32V305F-R0)**.
 
 - CH32V305FBP6: QingKe V4F, 128 KB flash, 32 KB RAM, TSSOP20.
 - The board has an 8 MHz crystal on PD0/PD1. Select a `... External` clock (up to 144 MHz) to use it.
@@ -31,8 +31,8 @@ A0/D0 PA1 + A1/D1 PA5  2-+           +-19 PD0 OSC_IN  (8 MHz crystal)
 | D1, A1 | PA5  | 2  | ADC_IN5, DAC_OUT2 (`PA5_ALT2`) |
 | D2     | PA8  | 12 | TIM1_CH1, USART1_RX (`Serial1`) |
 | D3     | PA9  | 13 | TIM1_CH2 (also the SWDIO pin) |
-| D4     | PB6  | 16 | I2C1_SCL (`Wire`), TIM4_CH1, USART1_TX (alternative), USB DM |
-| D5     | PB7  | 17 | I2C1_SDA (`Wire`), TIM4_CH2, USART1_RX (alternative), USB DP |
+| D4     | PB6  | 16 | I2C1_SCL (`Wire`), TIM4_CH1, USART1_TX (alternative), USBHS D- |
+| D5     | PB7  | 17 | I2C1_SDA (`Wire`), TIM4_CH2, USART1_RX (alternative), USBHS D+ |
 | D6     | PB10 | 3  | USART3_TX (`Serial`), I2C2_SCL |
 | D7     | PB11 | 4  | USART3_RX (`Serial`), I2C2_SDA |
 | D8     | PB12 | 5  | SPI2_NSS (`SS`) |
@@ -60,8 +60,12 @@ A0/D0 PA1 + A1/D1 PA5  2-+           +-19 PD0 OSC_IN  (8 MHz crystal)
    Call `Serial1.setTx(PB6); Serial1.setRx(PB7);` before `begin()` to use PB6/PB7 instead.
    Choose "Multiple (Serial1-Serial8)" in **Tools > Serial** to use `Serial1` next to `Serial`.
    Serial2 and Serial4-Serial8 have no pins on this package.
- - `Wire` is I2C1 on PB6 (SCL) / PB7 (SDA), shared with the USB port.
+ - `Wire` is I2C1 on PB6 (SCL) / PB7 (SDA), shared with the USB ports.
    `Wire.setSDA(PB11); Wire.setSCL(PB10);` selects I2C2 instead, which shares the `Serial` pins.
+ - **USB.** The USB-C and the USB-A sockets are wired in parallel to PB6 (D-) / PB7 (D+), the
+   USBHS port, and share the 5 V line. Select **Tools > USB support > Adafruit TinyUSB with USBHS**;
+   USBFS uses PA11/PA12, which this package does not have, so that option stops with an error.
+   Use one socket at a time, and nothing else on PB6/PB7 (`Wire`, `Serial1` on PB6/PB7, the LED jumpers) while USB is in use.
  - `SPI` is SPI2 on PB13 (SCK), PB14 (MISO), PB15 (MOSI), PB12 (SS). SPI1 has no MISO/MOSI on this package.
  - **LEDs.** The board's two user LEDs are not connected to the chip, so `LED_BUILTIN` is not
    defined. Connect them to I/O pins with jumper wires; Zephyr uses PB6/PB7 (active low).
