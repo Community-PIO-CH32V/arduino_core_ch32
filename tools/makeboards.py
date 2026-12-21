@@ -7,6 +7,7 @@
 Add a board to the "pnums" of its series in board_list. All menus are
 generated from board_list, and from uf2_board_list for the boards with a
 TinyUF2 bootloader (Adafruit Metro CH32V407/V467).
+The Adafruit Jaywalk and the XPU Labs Petros CH32V467 have their own functions.
 """
 import argparse
 import difflib
@@ -418,6 +419,7 @@ def make_boards_txt():
     for name, s in uf2_board_list.items():
         blocks += ['\n'.join(lines) for lines in uf2_boards(name, s)]
     blocks += ['\n'.join(lines) for lines in jaywalk_board()]
+    blocks += ['\n'.join(lines) for lines in petros_board()]
     # blocks are separated by two empty lines
     return '\n\n\n'.join(blocks) + '\n'
 
@@ -462,6 +464,46 @@ def jaywalk_board():
     uf2.append(f'{menu}.build.flags.ldflags={settings["build.flags.ldflags"]} '
                '"-Wl,--section-ordering-file={build.variant.path}/usb_fast.ld"')
     return [base, opt(name, {}), dbg(name, {}), compatibility(name, {}), uf2, upload(name, {})]
+
+
+def petros_board():
+    """XPU Labs Petros CH32V467: CH32V467WEU6, 25 MHz crystal, uploads and debugs
+    through its on-board WCH-LinkE (no bootloader, sketch at 0)."""
+    name = 'xpulabs_petros_ch32v467'
+    variant = 'XPULABS_PETROS_CH32V467'
+    mcu = mcu_list['QingKe-V3V']
+
+    def clock_flags(mhz):
+        return f'-DF_CPU={mhz}000000 -DHSE_VALUE=25000000'
+
+    settings = {
+        'name': 'XPU Labs Petros CH32V467',
+        'build.core': 'arduino', 'build.series': 'CH32V4x7', 'build.chip': 'CH32V467',
+        'build.board': variant, 'build.variant': f'CH32V4x7/{variant}',
+        'build.variant_h': f'variant_{variant}.h',
+        'build.mcu': 'QingKe-V3V', 'build.march': mcu['march'], 'build.mabi': mcu['mabi'],
+        'build.ch_extra_lib': mcu['ch_extra_lib'], 'build.math_lib_gcc': '-lm', 'build.IQ_math_RV32': '',
+        'build.f_cpu': 100000000, 'build.flags.clock': clock_flags(100),
+        'build.serial_flags': '-DSERIAL_UART_INSTANCE=1',
+        'build.extra_flags': '-DWIRE_I3C -DOPT_I2C_SLAVE=1',
+        'build.usb_flags': '',
+        'upload.maximum_size': 524288, 'upload.maximum_data_size': 203776,
+        'debug.tool': 'gdb-WCH_LinkE',
+    }
+    base = ['#' * 78, '## XPU Labs Petros CH32V467', ''] + [f'{name}.{k}={v}' for k, v in settings.items()]
+    menu = f'{name}.menu.clock'
+    clocks = ['# Clock Select'] + [
+        line for mhz, note in ((100, 'hardware I2C'), (200, 'I3C Wire unavailable')) for line in (
+            f'{menu}.{mhz}MHz={mhz} MHz ({note})',
+            f'{menu}.{mhz}MHz.build.f_cpu={mhz}000000',
+            f'{menu}.{mhz}MHz.build.flags.clock={clock_flags(mhz)}')]
+    menu = f'{name}.menu.usb'
+    # TinyUSB on USBHS1 (the CH32V4x7 port needs no CFG_TUD_WCH_USBIP_* define)
+    usb_menu = ['# USB support', f'{menu}.none=None', f'{menu}.none.build.usb_flags=',
+                f'{menu}.tinyusb_usbhs1=Adafruit TinyUSB on USBHS1',
+                f'{menu}.tinyusb_usbhs1.build.usb_flags=-DUSBCON -DUSE_TINYUSB '
+                '"-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"']
+    return [base, clocks, usb_menu, upload(name, {}), opt(name, {}), dbg(name, {}), rtlib(name, {})]
 
 
 def uf2_boards(name, s):
