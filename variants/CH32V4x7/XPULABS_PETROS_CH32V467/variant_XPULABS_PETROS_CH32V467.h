@@ -71,23 +71,8 @@
 #define PE11 50
 #define PE12 51
 
-// A0-A15: ADC channels 0-15 (PA0, PA1, PA2, PA3, PA4, PA5, PA6, PA7, PB0, PB1, PC0, PC1, PC2, PC3, PC4, PC5)
-#define PIN_A0 PA0
-#define PIN_A1 PA1
-#define PIN_A2 PA2
-#define PIN_A3 PA3
-#define PIN_A4 PA4
-#define PIN_A5 PA5
-#define PIN_A6 PA6
-#define PIN_A7 PA7
-#define PIN_A8 PB0
-#define PIN_A9 PB1
-#define PIN_A10 PC0
-#define PIN_A11 PC1
-#define PIN_A12 PC2
-#define PIN_A13 PC3
-#define PIN_A14 PC4
-#define PIN_A15 PC5
+// A0-A15 (the core's analog pins, through analogInputPin[]): ADC channels 0-15
+// (PA0, PA1, PA2, PA3, PA4, PA5, PA6, PA7, PB0, PB1, PC0, PC1, PC2, PC3, PC4, PC5)
 
 // No user LED or button on the board (the red LED belongs to the WCH-LinkE).
 // The Ethernet socket's LEDs are active high: orange on PE8, green on PE9.
